@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Five luminous bloom petals around the central dewdrop -->
+    <!-- Top-left Azure petal -->
+    <path
+        android:pathData="M54,54 C42,44 30,36 32,26 C34,18 46,24 54,36 Z"
+        android:fillColor="#29B6F6" />
+    <!-- Top-right Marigold petal -->
+    <path
+        android:pathData="M54,54 C66,44 78,36 76,26 C74,18 62,24 54,36 Z"
+        android:fillColor="#FFB300" />
+    <!-- Right Emerald petal -->
+    <path
+        android:pathData="M54,54 C66,50 82,48 84,58 C86,68 70,68 58,60 Z"
+        android:fillColor="#26C485" />
+    <!-- Left Wisteria petal -->
+    <path
+        android:pathData="M54,54 C42,50 26,48 24,58 C22,68 38,68 50,60 Z"
+        android:fillColor="#9C6BFF" />
+    <!-- Bottom Sakura coral petal -->
+    <path
+        android:pathData="M54,54 C46,66 42,80 54,84 C66,80 62,66 54,54 Z"
+        android:fillColor="#FF5C8A" />
+
+    <!-- Central glossy raindrop -->
+    <path android:pathData="M54,28 C54,28 70,47 70,58 C70,66.8 62.8,74 54,74 C45.2,74 38,66.8 38,58 C38,47 54,28 54,28 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="46"
+                android:startY="32"
+                android:endX="64"
+                android:endY="72"
+                android:type="linear">
+                <item android:color="#A8F0FF" android:offset="0.0" />
+                <item android:color="#2EC4F1" android:offset="0.55" />
+                <item android:color="#0277BD" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Specular dewdrop highlight -->
+    <path
+        android:pathData="M48,47 C45,51 44,57 46,61 C47.5,63 50,62 50,59 C50,55 51,51 53,48 C54,46 50,44.5 48,47 Z"
+        android:fillColor="#CCFFFFFF" />
+    <!-- Golden blossom center dot -->
+    <path
+        android:pathData="M54,58m-4.5,0a4.5,4.5 0,1 1,9 0a4.5,4.5 0,1 1,-9 0"
+        android:fillColor="#FFF3B0" />
+</vector>
