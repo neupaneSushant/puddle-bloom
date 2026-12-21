@@ -1,0 +1,100 @@
+name: Build & Release Android APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  release-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest
+
+      - name: Prepare signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "RELEASE_STORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "RELEASE_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "RELEASE_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -v \
+              -keystore "$RUNNER_TEMP/release.jks" \
+              -storetype PKCS12 \
+              -alias puddlebloom \
+              -keyalg RSA -keysize 2048 -validity 9125 \
+              -storepass puddlebloom-ci \
+              -keypass puddlebloom-ci \
+              -dname "CN=Puddle Bloom, O=neupaneSushant, C=AU"
+            echo "RELEASE_STORE_PASSWORD=puddlebloom-ci" >> "$GITHUB_ENV"
+            echo "RELEASE_KEY_ALIAS=puddlebloom" >> "$GITHUB_ENV"
+            echo "RELEASE_KEY_PASSWORD=puddlebloom-ci" >> "$GITHUB_ENV"
+          fi
+          echo "RELEASE_STORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Build & sign release APK
+        run: |
+          ./gradlew assembleRelease
+          TAG_NAME="${{ github.event.inputs.tag || github.ref_name }}"
+          BUILD_TOOLS=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
+          cp app/build/outputs/apk/release/app-release.apk "puddle-bloom-${TAG_NAME}.apk"
+          "$BUILD_TOOLS/apksigner" verify --print-certs "puddle-bloom-${TAG_NAME}.apk"
+          sha256sum "puddle-bloom-${TAG_NAME}.apk" > "puddle-bloom-${TAG_NAME}.apk.sha256"
+          echo "TAG_NAME=${TAG_NAME}" >> "$GITHUB_ENV"
+          echo "APK_SHA256=$(awk '{print $1}' "puddle-bloom-${TAG_NAME}.apk.sha256")" >> "$GITHUB_ENV"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat <<EOF > release-notes.md
+          ## Puddle Bloom ${TAG_NAME} — Android Release
+
+          A cozy, tactile **Botanical Dewdrop Glass** colour-flood puzzle game for Android (API 26+ / Android 8.0+).
+
+          ### Highlights
+          - **Rain-Garden Visuals:** Misty twilight rain transitions into a golden-hour sunbreak as you bloom toward 100%, with unified glowing shorelines around your territory, staggered BFS wave ripples, and floating petal sparkles.
+          - **Synthesized ASMR Pentatonic Audio:** Zero-asset water-harp chimes cascade upward as your flood wave chains across tiles, paired with tactile haptic feedback.
+          - **Colour-Blind First Design:** All 5 colours carry permanent bespoke vector symbols (**Droplet, Sun, Leaf, Star, Moon**) on both board tiles and palette buttons.
+          - **Exact Solver & Fair Par System:** Every generated blob level is solver-verified (BFS for 6×6–7×7, IDA* for 8×8–10×10) with quality filters (start ≤ 20%, best first move 15%–60%, par 4–14) and 3-star par scoring.
+          - **Progression & Daily Challenge:** 6-tier difficulty ramp (6×6 through 10×10), free unlimited restarts, 1 free undo per level, 1 free solver hint per day, +3 Drops fail rescue, worldwide date-seeded Daily Challenge, consecutive-days-played streak, and emoji-grid sharing.
+
+          ### Install
+          Download **\`puddle-bloom-${TAG_NAME}.apk\`** below and install it on any Android 8.0+ device.
+
+          - **Package:** \`com.puddlebloom.game\`
+          - **SHA-256:** \`${APK_SHA256}\`
+          EOF
+
+          gh release create "$TAG_NAME" \
+            "puddle-bloom-${TAG_NAME}.apk" \
+            "puddle-bloom-${TAG_NAME}.apk.sha256" \
+            --title "Puddle Bloom ${TAG_NAME}" \
+            --notes-file release-notes.md
