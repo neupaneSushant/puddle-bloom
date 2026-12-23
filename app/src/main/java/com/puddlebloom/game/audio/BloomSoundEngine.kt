@@ -5,28 +5,37 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
+import kotlin.random.Random
 
 /**
- * Zero-asset synthesized ASMR water-harp & pentatonic marimba sound engine.
- *
- * Uses Android's AudioTrack to generate warm, glassy raindrop chimes in D-major pentatonic.
- * Bigger flood chains cascade upward through the pentatonic scale for unmistakable tactile juice.
+ * Artisanal zero-asset acoustic synthesizer:
+ * - Rosewood Marimba + Celesta harmonic plucks layered with authentic Minnaert water-droplet chirp.
+ * - Gentle toggleable Courtyard Rain-on-Bamboo pink-noise soundscape (pauses automatically in background).
  */
 class BloomSoundEngine {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var rainJob: Job? = null
 
     @Volatile
     var enabled: Boolean = true
 
-    // D Major Pentatonic spanning 2+ octaves (warm, Studio-Ghibli rain-garden tuning)
+    @Volatile
+    private var rainPrefEnabled: Boolean = true
+
+    @Volatile
+    private var appInForeground: Boolean = false
+
+    // Warm D-Major Pentatonic spanning 2.5 octaves
     private val pentatonicHz = doubleArrayOf(
         587.33,  // D5
         659.25,  // E5
@@ -41,8 +50,31 @@ class BloomSoundEngine {
         2349.32  // D7
     )
 
+    fun updateAmbientRainState(prefEnabled: Boolean, isForeground: Boolean) {
+        rainPrefEnabled = prefEnabled
+        appInForeground = isForeground
+        val shouldPlay = prefEnabled && isForeground
+        if (shouldPlay && (rainJob == null || rainJob?.isActive != true)) {
+            startAmbientRainLoop()
+        } else if (!shouldPlay) {
+            rainJob?.cancel()
+            rainJob = null
+        }
+    }
+
     /**
-     * Plays a cascading ascending water-drop arpeggio scaled to the wave depth & captured tile count.
+     * Gentle interactive droplet chime when touching the Sanctuary Home koi pond.
+     */
+    fun playPondTouchPluck() {
+        if (!enabled) return
+        val note = pentatonicHz[Random.nextInt(2, 8)]
+        scope.launch {
+            playAcousticMarimbaDrop(freqHz = note, durationMs = 240, volume = 0.24f, withWaterBubble = true)
+        }
+    }
+
+    /**
+     * Cascading ascending water-marimba arpeggio scaled to flood wave depth & captured tile count.
      */
     fun playBloomWave(capturedCount: Int, maxWaveDepth: Int) {
         if (!enabled || capturedCount <= 0) return
@@ -54,53 +86,60 @@ class BloomSoundEngine {
             else -> 2
         }.coerceAtMost(maxWaveDepth.coerceAtLeast(2) + 2)
 
-        val baseIndex = ((capturedCount / 4).coerceIn(0, 3))
+        val baseIndex = (capturedCount / 5).coerceIn(0, 3)
         scope.launch {
             for (i in 0 until noteCount) {
                 val freq = pentatonicHz[(baseIndex + i).coerceAtMost(pentatonicHz.lastIndex)]
-                val vol = (0.34f + i * 0.04f).coerceAtMost(0.55f)
-                launch { playWaterPluck(freq, durationMs = 210, volume = vol, shimmer = true) }
-                delay(42L)
+                val vol = (0.30f + i * 0.035f).coerceAtMost(0.50f)
+                launch {
+                    playAcousticMarimbaDrop(
+                        freqHz = freq,
+                        durationMs = 250,
+                        volume = vol,
+                        withWaterBubble = (i == 0)
+                    )
+                }
+                delay(46L)
             }
         }
     }
 
     /**
-     * Soft muted wood tap when player taps a colour that captures 0 tiles.
+     * Soft dry ceramic stone knock when tapping a colour with 0 touching tiles.
      */
     fun playNoOpTap() {
         if (!enabled) return
         scope.launch {
-            playWaterPluck(freqHz = 220.0, durationMs = 85, volume = 0.22f, shimmer = false)
+            playAcousticMarimbaDrop(freqHz = 210.0, durationMs = 78, volume = 0.20f, withWaterBubble = false)
         }
     }
 
     /**
-     * Gentle descending two-note rewind for Undo.
+     * Gentle descending two-note condensation rewind for Undo.
      */
     fun playUndo() {
         if (!enabled) return
         scope.launch {
-            launch { playWaterPluck(739.99, durationMs = 130, volume = 0.26f, shimmer = false) }
-            delay(55L)
-            playWaterPluck(587.33, durationMs = 160, volume = 0.24f, shimmer = false)
+            launch { playAcousticMarimbaDrop(739.99, durationMs = 140, volume = 0.24f, withWaterBubble = false) }
+            delay(58L)
+            playAcousticMarimbaDrop(587.33, durationMs = 180, volume = 0.22f, withWaterBubble = true)
         }
     }
 
     /**
-     * Sparkly golden bell interval for Hint activation.
+     * Crystalline kintsugi bell interval for Compass Hint.
      */
     fun playHint() {
         if (!enabled) return
         scope.launch {
-            launch { playWaterPluck(1174.66, durationMs = 240, volume = 0.30f, shimmer = true) }
-            delay(65L)
-            playWaterPluck(1760.00, durationMs = 320, volume = 0.32f, shimmer = true)
+            launch { playAcousticMarimbaDrop(1174.66, durationMs = 260, volume = 0.28f, withWaterBubble = false) }
+            delay(70L)
+            playAcousticMarimbaDrop(1760.00, durationMs = 360, volume = 0.30f, withWaterBubble = false)
         }
     }
 
     /**
-     * Euphoric botanical harp flourish on winning a level.
+     * Lush koto/celesta sanctuary chord flourish on completing a garden.
      */
     fun playWinFanfare(stars: Int) {
         if (!enabled) return
@@ -111,33 +150,110 @@ class BloomSoundEngine {
         }
         scope.launch {
             for (freq in chord) {
-                launch { playWaterPluck(freq, durationMs = 420, volume = 0.34f, shimmer = true) }
-                delay(58L)
+                launch { playAcousticMarimbaDrop(freq, durationMs = 460, volume = 0.32f, withWaterBubble = false) }
+                delay(62L)
             }
         }
     }
 
     /**
-     * Gentle cozy misty rain sigh on running out of drops (never a harsh buzzer).
+     * Warm gentle dusk cadence when dewdrops run out (never a harsh buzzer).
      */
     fun playOutOfDrops() {
         if (!enabled) return
         scope.launch {
-            launch { playWaterPluck(493.88, durationMs = 260, volume = 0.24f, shimmer = false) }
-            delay(110L)
-            playWaterPluck(392.00, durationMs = 360, volume = 0.22f, shimmer = false)
+            launch { playAcousticMarimbaDrop(493.88, durationMs = 280, volume = 0.22f, withWaterBubble = false) }
+            delay(115L)
+            playAcousticMarimbaDrop(392.00, durationMs = 380, volume = 0.20f, withWaterBubble = false)
         }
     }
 
     fun release() {
+        rainJob?.cancel()
         scope.cancel()
     }
 
-    private fun playWaterPluck(
+    private fun startAmbientRainLoop() {
+        rainJob?.cancel()
+        rainJob = scope.launch {
+            val sampleRate = 22_050
+            val chunkSamples = sampleRate / 5 // 200ms streaming frames
+            val pcm = ShortArray(chunkSamples)
+            val minBuf = AudioTrack.getMinBufferSize(
+                sampleRate,
+                AudioFormat.CHANNEL_OUT_MONO,
+                AudioFormat.ENCODING_PCM_16BIT
+            ).coerceAtLeast(chunkSamples * 2)
+
+            var track: AudioTrack? = null
+            try {
+                track = AudioTrack.Builder()
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_GAME)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                            .build()
+                    )
+                    .setAudioFormat(
+                        AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(sampleRate)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .build()
+                    )
+                    .setBufferSizeInBytes(minBuf * 2)
+                    .setTransferMode(AudioTrack.MODE_STREAM)
+                    .build()
+
+                track.play()
+
+                // Paul Kellet pink-noise filter state + warm wooden veranda low-pass
+                var b0 = 0.0
+                var b1 = 0.0
+                var b2 = 0.0
+                var lp = 0.0
+                var lp2 = 0.0
+                var sampleCounter = 0L
+                val rng = Random(777)
+
+                while (isActive && rainPrefEnabled && appInForeground) {
+                    for (i in 0 until chunkSamples) {
+                        val white = rng.nextDouble(-1.0, 1.0)
+                        b0 = 0.99765 * b0 + white * 0.0990460
+                        b1 = 0.96300 * b1 + white * 0.2965164
+                        b2 = 0.57000 * b2 + white * 1.0526913
+                        val pink = (b0 + b1 + b2 + white * 0.1848) * 0.16
+
+                        // Dual-pole warm low-pass filter so rain sounds soft on leaves, never harsh hiss
+                        lp += 0.14 * (pink - lp)
+                        lp2 += 0.18 * (lp - lp2)
+
+                        // Slow organic breeze swell (7-second breathing period)
+                        val tSec = sampleCounter.toDouble() / sampleRate.toDouble()
+                        val breeze = 0.022 + 0.008 * sin(2.0 * PI * tSec / 7.2)
+                        val out = (lp2 * breeze).coerceIn(-0.15, 0.15)
+                        pcm[i] = (out * Short.MAX_VALUE).toInt().toShort()
+                        sampleCounter++
+                    }
+                    track.write(pcm, 0, chunkSamples)
+                }
+            } catch (_: Throwable) {
+            } finally {
+                try {
+                    track?.pause()
+                    track?.flush()
+                    track?.release()
+                } catch (_: Throwable) {
+                }
+            }
+        }
+    }
+
+    private fun playAcousticMarimbaDrop(
         freqHz: Double,
         durationMs: Int,
         volume: Float,
-        shimmer: Boolean
+        withWaterBubble: Boolean
     ) {
         val sampleRate = 44_100
         val numSamples = (sampleRate * durationMs) / 1000
@@ -145,23 +261,28 @@ class BloomSoundEngine {
 
         for (i in 0 until numSamples) {
             val t = i.toDouble() / sampleRate.toDouble()
-            // Fast tactile attack + smooth exponential glassy decay
-            val attack = (t / 0.006).coerceAtMost(1.0)
-            val decay = exp(-t * 11.5)
-            // Subtle upward pitch bend right at attack mimics a real water droplet "bloop"
-            val pitchBend = 1.0 + 0.045 * exp(-t * 48.0)
-            val fundamental = sin(2.0 * PI * freqHz * pitchBend * t)
-            val overtone = if (shimmer) {
-                0.28 * sin(2.0 * PI * freqHz * 2.0 * t) * exp(-t * 16.0) +
-                    0.10 * sin(2.0 * PI * freqHz * 3.0 * t) * exp(-t * 22.0)
+            // Rounded mallet attack + resonant wooden body decay
+            val attack = (t / 0.005).coerceAtMost(1.0)
+            val bodyDecay = exp(-t * 9.8)
+
+            // Rosewood marimba tuning: fundamental + fast-decaying 4x arch harmonic + 2x celesta air
+            val fundamental = sin(2.0 * PI * freqHz * t) * bodyDecay
+            val marimbaPartial = 0.22 * sin(2.0 * PI * (freqHz * 3.98) * t) * exp(-t * 28.0)
+            val celestaAir = 0.16 * sin(2.0 * PI * (freqHz * 2.0) * t) * exp(-t * 16.0)
+
+            // Authentic Minnaert water-droplet bubble chirp (upward pitch sweep over first 45ms)
+            val bubble = if (withWaterBubble && t < 0.055) {
+                val bt = t / 0.055
+                val chirpFreq = (freqHz * 0.75) * (1.0 + 0.42 * bt * bt)
+                0.28 * sin(2.0 * PI * chirpFreq * t) * sin(PI * bt)
             } else {
-                0.12 * sin(2.0 * PI * freqHz * 2.0 * t) * exp(-t * 20.0)
+                0.0
             }
-            val sample = (fundamental + overtone) * attack * decay * volume
+
+            val sample = (fundamental + marimbaPartial + celestaAir + bubble) * attack * volume
             pcm[i] = (sample.coerceIn(-1.0, 1.0) * Short.MAX_VALUE).toInt().toShort()
         }
 
-        val bufferBytes = pcm.size * 2
         var track: AudioTrack? = null
         try {
             track = AudioTrack.Builder()
@@ -178,15 +299,14 @@ class BloomSoundEngine {
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                         .build()
                 )
-                .setBufferSizeInBytes(bufferBytes)
+                .setBufferSizeInBytes(pcm.size * 2)
                 .setTransferMode(AudioTrack.MODE_STATIC)
                 .build()
 
             track.write(pcm, 0, pcm.size)
             track.play()
-            Thread.sleep(durationMs.toLong() + 30L)
+            Thread.sleep(durationMs.toLong() + 28L)
         } catch (_: Throwable) {
-            // Audio device unavailable or muted environment — fail silently without disturbing play
         } finally {
             try {
                 track?.stop()

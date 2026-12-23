@@ -5,29 +5,30 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Deep Jade & Celadon Porcelain Pond Gradient -->
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:startX="16"
-                android:startY="10"
-                android:endX="94"
-                android:endY="98"
+                android:startX="18"
+                android:startY="12"
+                android:endX="92"
+                android:endY="96"
                 android:type="linear">
-                <item android:color="#102A43" android:offset="0.0" />
-                <item android:color="#0C1B2A" android:offset="0.6" />
-                <item android:color="#1C2342" android:offset="1.0" />
+                <item android:color="#1E4B46" android:offset="0.0" />
+                <item android:color="#133330" android:offset="0.55" />
+                <item android:color="#0C2224" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
-    <!-- Soft outer water ripple -->
+    <!-- Kintsugi Gold & Porcelain Water Ripples -->
     <path
-        android:pathData="M54,54m-42,0a42,42 0,1 1,84 0a42,42 0,1 1,-84 0"
-        android:strokeWidth="1.5"
-        android:strokeColor="#335CE1E6"
+        android:pathData="M54,54m-40,0a40,40 0,1 1,80 0a40,40 0,1 1,-80 0"
+        android:strokeWidth="1.2"
+        android:strokeColor="#38E9C46A"
         android:fillColor="#00000000" />
     <path
         android:pathData="M54,54m-31,0a31,31 0,1 1,62 0a31,31 0,1 1,-62 0"
-        android:strokeWidth="1.2"
-        android:strokeColor="#44FFB84D"
+        android:strokeWidth="1.6"
+        android:strokeColor="#528EE3D8"
         android:fillColor="#00000000" />
 </vector>

@@ -18,26 +18,33 @@ private val Context.puddleDataStore: DataStore<Preferences> by preferencesDataSt
 )
 
 /**
- * Persistent player progression stored locally with Jetpack DataStore.
+ * Persistent player progression, lifetime botanical journal stats, and sensory preferences.
  */
 data class PlayerProgress(
     val currentLevel: Int = 1,
     val highestUnlockedLevel: Int = 1,
     val starsPerLevel: Map<Int, Int> = emptyMap(),
     val dailyStreak: Int = 0,
+    val bestDailyStreak: Int = 0,
     val dailyLastPlayedDate: String? = null,
     val dailyBestDate: String? = null,
     val dailyBestStars: Int = 0,
     val dailyBestDrops: Int = 0,
     val freeHintLastUsedDate: String? = null,
+    val totalTilesBloomed: Int = 0,
     val soundEnabled: Boolean = true,
+    val ambientRainEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,
+    val highContrastSymbols: Boolean = false,
+    val zenPassUnlocked: Boolean = false,
     val hasSeenOnboarding: Boolean = false
 ) {
     val totalStars: Int get() = starsPerLevel.values.sum()
+    val levelsCompleted: Int get() = starsPerLevel.count { it.value > 0 }
+    val perfectThreeStarCount: Int get() = starsPerLevel.count { it.value == 3 }
 
     fun isFreeHintAvailable(todayIso: String): Boolean {
-        return freeHintLastUsedDate != todayIso
+        return zenPassUnlocked || freeHintLastUsedDate != todayIso
     }
 
     fun isDailyCompletedToday(todayIso: String): Boolean {
@@ -52,29 +59,41 @@ class ProgressRepository(private val context: Context) {
         val HIGHEST_UNLOCKED = intPreferencesKey("highest_unlocked_level")
         val STARS_MAP = stringPreferencesKey("stars_per_level")
         val DAILY_STREAK = intPreferencesKey("daily_streak")
+        val BEST_DAILY_STREAK = intPreferencesKey("best_daily_streak")
         val DAILY_LAST_PLAYED = stringPreferencesKey("daily_last_played_date")
         val DAILY_BEST_DATE = stringPreferencesKey("daily_best_date")
         val DAILY_BEST_STARS = intPreferencesKey("daily_best_stars")
         val DAILY_BEST_DROPS = intPreferencesKey("daily_best_drops")
         val FREE_HINT_DATE = stringPreferencesKey("free_hint_last_used_date")
+        val TOTAL_TILES_BLOOMED = intPreferencesKey("total_tiles_bloomed")
         val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
+        val AMBIENT_RAIN_ENABLED = booleanPreferencesKey("ambient_rain_enabled")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
+        val HIGH_CONTRAST_SYMBOLS = booleanPreferencesKey("high_contrast_symbols")
+        val ZEN_PASS_UNLOCKED = booleanPreferencesKey("zen_pass_unlocked")
         val HAS_SEEN_ONBOARDING = booleanPreferencesKey("has_seen_onboarding")
     }
 
     val progressFlow: Flow<PlayerProgress> = context.puddleDataStore.data.map { prefs ->
+        val streak = prefs[Keys.DAILY_STREAK] ?: 0
+        val bestStreak = (prefs[Keys.BEST_DAILY_STREAK] ?: 0).coerceAtLeast(streak)
         PlayerProgress(
             currentLevel = (prefs[Keys.CURRENT_LEVEL] ?: 1).coerceAtLeast(1),
             highestUnlockedLevel = (prefs[Keys.HIGHEST_UNLOCKED] ?: 1).coerceAtLeast(1),
             starsPerLevel = decodeStarsMap(prefs[Keys.STARS_MAP]),
-            dailyStreak = prefs[Keys.DAILY_STREAK] ?: 0,
+            dailyStreak = streak,
+            bestDailyStreak = bestStreak,
             dailyLastPlayedDate = prefs[Keys.DAILY_LAST_PLAYED],
             dailyBestDate = prefs[Keys.DAILY_BEST_DATE],
             dailyBestStars = prefs[Keys.DAILY_BEST_STARS] ?: 0,
             dailyBestDrops = prefs[Keys.DAILY_BEST_DROPS] ?: 0,
             freeHintLastUsedDate = prefs[Keys.FREE_HINT_DATE],
+            totalTilesBloomed = prefs[Keys.TOTAL_TILES_BLOOMED] ?: 0,
             soundEnabled = prefs[Keys.SOUND_ENABLED] ?: true,
+            ambientRainEnabled = prefs[Keys.AMBIENT_RAIN_ENABLED] ?: true,
             hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
+            highContrastSymbols = prefs[Keys.HIGH_CONTRAST_SYMBOLS] ?: false,
+            zenPassUnlocked = prefs[Keys.ZEN_PASS_UNLOCKED] ?: false,
             hasSeenOnboarding = prefs[Keys.HAS_SEEN_ONBOARDING] ?: false
         )
     }
@@ -84,6 +103,14 @@ class ProgressRepository(private val context: Context) {
     suspend fun setCurrentLevel(level: Int) {
         context.puddleDataStore.edit { prefs ->
             prefs[Keys.CURRENT_LEVEL] = level.coerceAtLeast(1)
+        }
+    }
+
+    suspend fun addBloomedTilesCount(captured: Int) {
+        if (captured <= 0) return
+        context.puddleDataStore.edit { prefs ->
+            val cur = prefs[Keys.TOTAL_TILES_BLOOMED] ?: 0
+            prefs[Keys.TOTAL_TILES_BLOOMED] = cur + captured
         }
     }
 
@@ -103,9 +130,6 @@ class ProgressRepository(private val context: Context) {
         }
     }
 
-    /**
-     * Records that the player played today's Daily Challenge (updates streak based on played, not won).
-     */
     suspend fun recordDailyPlay(todayIso: String) {
         context.puddleDataStore.edit { prefs ->
             val currentStreak = prefs[Keys.DAILY_STREAK] ?: 0
@@ -117,6 +141,10 @@ class ProgressRepository(private val context: Context) {
             )
             prefs[Keys.DAILY_STREAK] = newStreak
             prefs[Keys.DAILY_LAST_PLAYED] = newDate
+            val prevBest = prefs[Keys.BEST_DAILY_STREAK] ?: 0
+            if (newStreak > prevBest) {
+                prefs[Keys.BEST_DAILY_STREAK] = newStreak
+            }
         }
     }
 
@@ -146,9 +174,27 @@ class ProgressRepository(private val context: Context) {
         }
     }
 
+    suspend fun setAmbientRainEnabled(enabled: Boolean) {
+        context.puddleDataStore.edit { prefs ->
+            prefs[Keys.AMBIENT_RAIN_ENABLED] = enabled
+        }
+    }
+
     suspend fun setHapticsEnabled(enabled: Boolean) {
         context.puddleDataStore.edit { prefs ->
             prefs[Keys.HAPTICS_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setHighContrastSymbols(enabled: Boolean) {
+        context.puddleDataStore.edit { prefs ->
+            prefs[Keys.HIGH_CONTRAST_SYMBOLS] = enabled
+        }
+    }
+
+    suspend fun setZenPassUnlocked(unlocked: Boolean) {
+        context.puddleDataStore.edit { prefs ->
+            prefs[Keys.ZEN_PASS_UNLOCKED] = unlocked
         }
     }
 

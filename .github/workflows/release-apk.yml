@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v1.0.0)"
+        description: "Release tag (e.g. v2.0.0)"
         required: true
-        default: "v1.0.0"
+        default: "v2.0.0"
 
 permissions:
   contents: write
@@ -75,19 +75,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat <<EOF > release-notes.md
-          ## Puddle Bloom ${TAG_NAME} — Android Release
+          ## Puddle Bloom ${TAG_NAME} — Artisanal Koi & Botanical Sanctuary Edition
 
-          A cozy, tactile **Botanical Dewdrop Glass** colour-flood puzzle game for Android (API 26+ / Android 8.0+).
+          A Play Store-ready **Japanese Watercolor & Glazed Porcelain** colour-flood puzzle game for Android (API 26+ / Android 8.0+).
 
-          ### Highlights
-          - **Rain-Garden Visuals:** Misty twilight rain transitions into a golden-hour sunbreak as you bloom toward 100%, with unified glowing shorelines around your territory, staggered BFS wave ripples, and floating petal sparkles.
-          - **Synthesized ASMR Pentatonic Audio:** Zero-asset water-harp chimes cascade upward as your flood wave chains across tiles, paired with tactile haptic feedback.
-          - **Colour-Blind First Design:** All 5 colours carry permanent bespoke vector symbols (**Droplet, Sun, Leaf, Star, Moon**) on both board tiles and palette buttons.
-          - **Exact Solver & Fair Par System:** Every generated blob level is solver-verified (BFS for 6×6–7×7, IDA* for 8×8–10×10) with quality filters (start ≤ 20%, best first move 15%–60%, par 4–14) and 3-star par scoring.
-          - **Progression & Daily Challenge:** 6-tier difficulty ramp (6×6 through 10×10), free unlimited restarts, 1 free undo per level, 1 free solver hint per day, +3 Drops fail rescue, worldwide date-seeded Daily Challenge, consecutive-days-played streak, and emoji-grid sharing.
+          ### What's New in ${TAG_NAME}
+          - **Interactive Koi & Lotus Sanctuary Home:** Living pond diorama with 3 swimming watercolor Koi, floating lily pads, lotus blossoms, and touch-interactive water ripples & chimes.
+          - **6 Handcrafted Botanical Biomes:** Distinct chapter atmospheres (*Morning Moss Courtyard*, *Misty Bamboo Stream*, *Sunlit Hinoki Veranda*, *Paper Lantern Dusk*, *Sakura Rain Terrace*, *Starlit Kintsugi Basin*) with Komorebi sunbeams, swaying bamboo foliage, and carved Kintsugi basins.
+          - **True Connected Liquid Pond & Unfurling Flowers:** Corner-aware water union geometry with animated caustics, swimming Koi inside your bloomed pond, arcing raindrop projectiles, and 5 distinct multi-petal botanical species (*Water Lotus, Marigold, Clover Rosette, Sakura, Night Iris*) unfurling petal-by-petal while keeping each tile's colour and colour-blind emblem.
+          - **Tactile 3D Glazed Porcelain Controls:** Physical spring-depressing ceramic stones with press-and-hold frontier preview, crystal teardrop vessel, and curved bamboo stem with hanging dewdrops.
+          - **Winding Koi-Stream Saga Map & Editorial Typography:** Sinusoidal flowing river map across 120+ levels, bundled **DM Serif Display** + **Poppins** fonts, Sanctuary Journal stats, **Zen Pass (Ad-Free Mode)**, acoustic rosewood marimba + gentle rain-on-leaves soundscape, and high-res **1080×1350 PNG Botanical Postcard** sharing.
 
           ### Install
-          Download **\`puddle-bloom-${TAG_NAME}.apk\`** below and install it on any Android 8.0+ device.
+          Download **\`puddle-bloom-${TAG_NAME}.apk\`** below and install on any Android 8.0+ device.
 
           - **Package:** \`com.puddlebloom.game\`
           - **SHA-256:** \`${APK_SHA256}\`
@@ -96,5 +96,5 @@ jobs:
           gh release create "$TAG_NAME" \
             "puddle-bloom-${TAG_NAME}.apk" \
             "puddle-bloom-${TAG_NAME}.apk.sha256" \
-            --title "Puddle Bloom ${TAG_NAME}" \
+            --title "Puddle Bloom ${TAG_NAME} — Artisanal Sanctuary Edition" \
             --notes-file release-notes.md
