@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="twilight_bg">#122624</color>
-    <color name="ic_launcher_bg">#14332F</color>
+    <color name="twilight_bg">#56BEFF</color>
+    <color name="ic_launcher_bg">#4DB8FF</color>
 </resources>

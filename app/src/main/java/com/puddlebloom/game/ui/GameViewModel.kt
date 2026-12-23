@@ -2,7 +2,6 @@ package com.puddlebloom.game.ui
 
 import android.app.Application
 import android.net.Uri
-import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.puddlebloom.game.ads.ActiveRewardedAd
@@ -16,7 +15,6 @@ import com.puddlebloom.game.engine.GameMode
 import com.puddlebloom.game.engine.GameSession
 import com.puddlebloom.game.engine.GameStatus
 import com.puddlebloom.game.engine.LevelGenerator
-import com.puddlebloom.game.ui.theme.PuddlePalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -61,8 +59,9 @@ data class GameUiState(
     val noOpShakeTrigger: Long = 0L,
     val helperMessage: String? = null,
     val comboBannerText: String? = null,
-    val accentColor: Color = PuddlePalette.DewAqua,
-    val showJournal: Boolean = false,
+    val showSettings: Boolean = false,
+    val showAchievements: Boolean = false,
+    val showStreakCalendar: Boolean = false,
     val showHowToPlay: Boolean = false,
     val activeRewardedAd: ActiveRewardedAd? = null
 )
@@ -96,7 +95,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        // Pre-warm the player's current garden in background so hitting "Begin/Continue" is instantaneous
         viewModelScope.launch {
             val initial = repository.snapshot()
             soundEngine.enabled = initial.soundEnabled
@@ -119,12 +117,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 currentScreen = AppScreen.SANCTUARY_HOME,
                 previewColorId = null,
+                showSettings = false,
                 todayIso = DailyChallenge.todayIso()
             )
         }
     }
 
-    fun navigateToSagaMap() {
+    fun navigateToLevels() {
         _uiState.update {
             it.copy(
                 currentScreen = AppScreen.SAGA_MAP,
@@ -169,7 +168,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(
                     session = session,
                     isLoading = false,
-                    accentColor = PuddlePalette.swatchForId(generated.board.colorAt(0)).petalMain,
                     todayIso = DailyChallenge.todayIso()
                 )
             }
@@ -188,6 +186,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     previewColorId = null,
                     helperMessage = null,
                     comboBannerText = null,
+                    showStreakCalendar = false,
                     todayIso = today
                 )
             }
@@ -198,19 +197,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update {
                 it.copy(
                     session = session,
-                    isLoading = false,
-                    accentColor = PuddlePalette.swatchForId(generated.board.colorAt(0)).petalMain
+                    isLoading = false
                 )
             }
-        }
-    }
-
-    fun toggleDailyMode() {
-        val current = _uiState.value.session
-        if (current?.mode == GameMode.DAILY) {
-            loadCampaignLevel(_uiState.value.progress.currentLevel)
-        } else {
-            loadDailyChallenge()
         }
     }
 
@@ -234,11 +223,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     noOpShakeTrigger = it.noOpShakeTrigger + 1L
                 )
             }
-            showTemporaryHelper("No touching stones · 0 dewdrops spent")
+            showTemporaryHelper("No touching tiles · 0 drops used")
             return
         }
 
-        // Mark first-move guided ripple complete once player blooms on Level 1
         if (!_uiState.value.progress.hasSeenOnboarding) {
             viewModelScope.launch { repository.markOnboardingSeen() }
         }
@@ -251,9 +239,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         soundEngine.playBloomWave(move.capturedCount, maxWave)
 
         val comboText = when {
-            move.capturedCount >= 16 -> "+${move.capturedCount} Monsoon Bloom"
-            move.capturedCount >= 10 -> "+${move.capturedCount} Cascade Bloom"
-            move.capturedCount >= 6 -> "+${move.capturedCount} Lush Bloom"
+            move.capturedCount >= 16 -> "+${move.capturedCount} SUPER BLOOM!"
+            move.capturedCount >= 10 -> "+${move.capturedCount} MEGA BLOOM!"
+            move.capturedCount >= 6 -> "+${move.capturedCount} BIG BLOOM!"
             else -> null
         }
 
@@ -264,13 +252,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             emitHaptic(HapticCue.TAP_BLOOM)
         }
 
-        val tappedAccent = PuddlePalette.swatchForId(colorId).petalMain
         _uiState.update {
             it.copy(
                 session = updated,
                 hintedColorId = null,
-                previewColorId = null,
-                accentColor = tappedAccent
+                previewColorId = null
             )
         }
 
@@ -353,8 +339,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 hintedColorId = null,
                 previewColorId = null,
                 comboBannerText = null,
-                helperMessage = null,
-                accentColor = PuddlePalette.swatchForId(restarted.board.colorAt(0)).petalMain
+                helperMessage = null
             )
         }
     }
@@ -392,7 +377,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val rescued = current.applyFailRescue()
         soundEngine.playHint()
         _uiState.update { it.copy(session = rescued) }
-        showTemporaryHelper("+3 Dewdrops gathered · Complete the garden")
+        showTemporaryHelper("+3 Drops added!")
     }
 
     fun onRewardedAdCancelled() {
@@ -411,7 +396,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun onShareResult() {
         val state = _uiState.value
         val current = state.session ?: return
-        val biome = PuddlePalette.biomeForLevel(current.levelNumber, current.mode)
         viewModelScope.launch {
             val text = DailyChallenge.formatShareText(
                 session = current,
@@ -421,7 +405,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 PostcardExporter.renderSharePostcardUri(
                     context = appContext,
                     session = current,
-                    biome = biome,
                     dailyStreak = state.progress.dailyStreak
                 )
             }
@@ -457,16 +440,32 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.setZenPassUnlocked(next) }
     }
 
-    fun openJournal() {
-        _uiState.update { it.copy(showJournal = true, todayIso = DailyChallenge.todayIso()) }
+    fun openSettings() {
+        _uiState.update { it.copy(showSettings = true, todayIso = DailyChallenge.todayIso()) }
     }
 
-    fun closeJournal() {
-        _uiState.update { it.copy(showJournal = false) }
+    fun closeSettings() {
+        _uiState.update { it.copy(showSettings = false) }
+    }
+
+    fun openAchievements() {
+        _uiState.update { it.copy(showAchievements = true) }
+    }
+
+    fun closeAchievements() {
+        _uiState.update { it.copy(showAchievements = false) }
+    }
+
+    fun openStreakCalendar() {
+        _uiState.update { it.copy(showStreakCalendar = true, todayIso = DailyChallenge.todayIso()) }
+    }
+
+    fun closeStreakCalendar() {
+        _uiState.update { it.copy(showStreakCalendar = false) }
     }
 
     fun openHowToPlay() {
-        _uiState.update { it.copy(showHowToPlay = true, showJournal = false) }
+        _uiState.update { it.copy(showHowToPlay = true, showSettings = false) }
     }
 
     fun closeHowToPlay() {
@@ -485,7 +484,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 previewColorId = null
             )
         }
-        showTemporaryHelper("Dewdrop condensed · +1 drop restored")
+        showTemporaryHelper("Move undone · +1 drop refunded")
     }
 
     private fun revealOptimalHint(session: GameSession) {
@@ -510,7 +509,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         helperClearJob?.cancel()
         _uiState.update { it.copy(helperMessage = message) }
         helperClearJob = viewModelScope.launch {
-            delay(2200L)
+            delay(2100L)
             _uiState.update { it.copy(helperMessage = null) }
         }
     }
@@ -519,7 +518,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         comboClearJob?.cancel()
         _uiState.update { it.copy(comboBannerText = banner) }
         comboClearJob = viewModelScope.launch {
-            delay(1450L)
+            delay(1300L)
             _uiState.update { it.copy(comboBannerText = null) }
         }
     }

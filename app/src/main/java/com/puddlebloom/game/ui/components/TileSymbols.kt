@@ -1,14 +1,16 @@
 package com.puddlebloom.game.ui.components
 
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.withTransform
 import com.puddlebloom.game.engine.TileColor
 import com.puddlebloom.game.ui.theme.PuddlePalette
 import kotlin.math.PI
@@ -16,431 +18,154 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Draws a multi-layered botanical blossom that unfurls petal-by-petal ([unfurl] in 0f..1f),
- * gently sways on the water ([swayRad]), and cradles its colour-blind emblem at the heart.
- *
- * Each of the 5 colours has its own distinct botanical species silhouette:
- * - AZURE_DROPLET: 8-petal Water Lotus
- * - MARIGOLD_SUN:  10-petal Calendula Sun-Marigold
- * - EMERALD_LEAF:  4-lobe Jade Clover / Ginkgo Rosette
- * - SAKURA_STAR:   5-petal Notched Japanese Sakura Blossom
- * - WISTERIA_MOON: 6-petal Tapered Night-Iris / Bellflower
+ * Draws a plump, glossy 3D rounded-square jelly cushion tile matching the reference graphics:
+ * - Red = Droplet, Yellow = Sun, Green = Leaf, Blue = Star, Purple = Moon.
+ * - [isBloomed] adds a luminous warm cream-gold outer aura and richer glossy sheen while
+ *   keeping the tile's original colour!
  */
-fun DrawScope.drawBloomingFlower(
+fun DrawScope.drawGlossyJellyTile(
     tileColor: TileColor,
-    swatch: PuddlePalette.TileSwatch,
-    center: Offset,
-    maxRadius: Float,
-    unfurl: Float,
-    swayAngleDeg: Float,
-    highContrastSymbol: Boolean = false
+    swatch: PuddlePalette.JellySwatch,
+    left: Float,
+    top: Float,
+    side: Float,
+    isBloomed: Boolean,
+    isHinted: Boolean = false,
+    isPreviewed: Boolean = false,
+    highContrastSymbol: Boolean = false,
+    pulse: Float = 0.5f
 ) {
-    val u = unfurl.coerceIn(0f, 1.25f)
-    if (u <= 0.01f) return
+    val corner = side * 0.24f
+    val cr = CornerRadius(corner, corner)
+    val lipH = (side * 0.095f).coerceIn(2.2f, 6.5f)
+    val faceH = side - lipH
 
-    val r = maxRadius * u
-
-    // Soft floating shadow cast onto the water bed below the flower
-    drawCircle(
-        color = Color(0x38041210),
-        radius = r * 0.96f,
-        center = Offset(center.x + r * 0.06f, center.y + r * 0.11f)
+    // 1. Soft drop shadow in the ivory tray socket
+    drawRoundRect(
+        color = Color(0x38593512),
+        topLeft = Offset(left + 1f, top + lipH + 2f),
+        size = Size(side, faceH),
+        cornerRadius = cr
     )
 
-    // Subtle floating lily-leaf cushion beneath larger blooms
-    drawCircle(
-        color = Color(0x331D5E4A),
-        radius = r * 0.92f,
-        center = center
-    )
-
-    withTransform({
-        rotate(degrees = swayAngleDeg, pivot = center)
-    }) {
-        when (tileColor) {
-            TileColor.AZURE_DROPLET -> drawLotusPetals(center, r, swatch)
-            TileColor.MARIGOLD_SUN -> drawMarigoldPetals(center, r, swatch)
-            TileColor.EMERALD_LEAF -> drawCloverRosette(center, r, swatch)
-            TileColor.SAKURA_STAR -> drawSakuraPetals(center, r, swatch)
-            TileColor.WISTERIA_MOON -> drawIrisPetals(center, r, swatch)
+    // 2. Luminous outer glow aura for bloomed territory / hinted / previewed tiles
+    if (isBloomed || isHinted || isPreviewed) {
+        val glowColor = when {
+            isHinted -> Color(0xFFFFF36B).copy(alpha = 0.75f + 0.25f * pulse)
+            isPreviewed -> Color.White.copy(alpha = 0.85f)
+            else -> Color.White.copy(alpha = 0.72f + 0.16f * pulse)
         }
-    }
-
-    // Porcelain & Kintsugi-rimmed central medallion holding the colour-blind emblem
-    val coreR = r * 0.44f
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(
-                swatch.petalDeep.copy(alpha = 0.95f),
-                swatch.stoneLipShadow.copy(alpha = 0.92f)
-            ),
-            center = center,
-            radius = coreR * 1.15f
-        ),
-        radius = coreR,
-        center = center
-    )
-    drawCircle(
-        color = if (highContrastSymbol) Color.White else PuddlePalette.KintsugiGoldBright.copy(alpha = 0.78f),
-        radius = coreR,
-        center = center,
-        style = Stroke(width = (r * 0.055f).coerceAtLeast(1.1f))
-    )
-
-    // Crisp colour-blind accessibility symbol at the flower's heart
-    drawTileSymbol(
-        tileColor = tileColor,
-        center = center,
-        radius = coreR * if (highContrastSymbol) 0.72f else 0.65f,
-        color = if (highContrastSymbol) Color.White else swatch.symbolOnBloom,
-        alpha = 1f
-    )
-}
-
-private fun DrawScope.drawLotusPetals(center: Offset, r: Float, swatch: PuddlePalette.TileSwatch) {
-    // Outer ring of 4 pointed water-lotus petals
-    for (i in 0 until 4) {
-        rotate(degrees = i * 90f, pivot = center) {
-            val path = Path().apply {
-                moveTo(center.x, center.y)
-                cubicTo(
-                    center.x - r * 0.36f, center.y - r * 0.34f,
-                    center.x - r * 0.28f, center.y - r * 0.78f,
-                    center.x, center.y - r * 1.02f
-                )
-                cubicTo(
-                    center.x + r * 0.28f, center.y - r * 0.78f,
-                    center.x + r * 0.36f, center.y - r * 0.34f,
-                    center.x, center.y
-                )
-                close()
-            }
-            drawPath(
-                path = path,
-                brush = Brush.verticalGradient(
-                    colors = listOf(swatch.petalHighlight, swatch.petalMain, swatch.petalDeep),
-                    startY = center.y - r,
-                    endY = center.y
-                )
-            )
-        }
-    }
-    // Inner rotated ring of 4 luminous petals
-    for (i in 0 until 4) {
-        rotate(degrees = 45f + i * 90f, pivot = center) {
-            val path = Path().apply {
-                moveTo(center.x, center.y)
-                cubicTo(
-                    center.x - r * 0.32f, center.y - r * 0.30f,
-                    center.x - r * 0.24f, center.y - r * 0.72f,
-                    center.x, center.y - r * 0.92f
-                )
-                cubicTo(
-                    center.x + r * 0.24f, center.y - r * 0.72f,
-                    center.x + r * 0.32f, center.y - r * 0.30f,
-                    center.x, center.y
-                )
-                close()
-            }
-            drawPath(
-                path = path,
-                brush = Brush.verticalGradient(
-                    colors = listOf(Color.White.copy(alpha = 0.9f), swatch.petalHighlight, swatch.petalMain),
-                    startY = center.y - r * 0.92f,
-                    endY = center.y
-                )
-            )
-        }
-    }
-}
-
-private fun DrawScope.drawMarigoldPetals(center: Offset, r: Float, swatch: PuddlePalette.TileSwatch) {
-    // 10 lush rounded calendula petals
-    val count = 10
-    for (i in 0 until count) {
-        val isInner = i % 2 == 1
-        val len = if (isInner) r * 0.92f else r * 1.0f
-        rotate(degrees = i * (360f / count), pivot = center) {
-            val path = Path().apply {
-                moveTo(center.x, center.y)
-                cubicTo(
-                    center.x - r * 0.26f, center.y - len * 0.45f,
-                    center.x - r * 0.24f, center.y - len * 0.98f,
-                    center.x, center.y - len
-                )
-                cubicTo(
-                    center.x + r * 0.24f, center.y - len * 0.98f,
-                    center.x + r * 0.26f, center.y - len * 0.45f,
-                    center.x, center.y
-                )
-                close()
-            }
-            drawPath(
-                path = path,
-                brush = Brush.verticalGradient(
-                    colors = if (isInner) {
-                        listOf(swatch.petalHighlight, swatch.petalMain)
-                    } else {
-                        listOf(swatch.petalMain, swatch.petalDeep)
-                    },
-                    startY = center.y - len,
-                    endY = center.y
-                )
-            )
-        }
-    }
-}
-
-private fun DrawScope.drawCloverRosette(center: Offset, r: Float, swatch: PuddlePalette.TileSwatch) {
-    // 4 heart-cleft botanical ginkgo/clover fronds + 4 small inner dew-leaves
-    for (i in 0 until 4) {
-        rotate(degrees = 45f + i * 90f, pivot = center) {
-            val path = Path().apply {
-                moveTo(center.x, center.y)
-                cubicTo(
-                    center.x - r * 0.50f, center.y - r * 0.35f,
-                    center.x - r * 0.48f, center.y - r * 0.96f,
-                    center.x - r * 0.08f, center.y - r * 0.94f
-                )
-                lineTo(center.x, center.y - r * 0.80f)
-                lineTo(center.x + r * 0.08f, center.y - r * 0.94f)
-                cubicTo(
-                    center.x + r * 0.48f, center.y - r * 0.96f,
-                    center.x + r * 0.50f, center.y - r * 0.35f,
-                    center.x, center.y
-                )
-                close()
-            }
-            drawPath(
-                path = path,
-                brush = Brush.verticalGradient(
-                    colors = listOf(swatch.petalHighlight, swatch.petalMain, swatch.petalDeep),
-                    startY = center.y - r,
-                    endY = center.y
-                )
-            )
-        }
-    }
-}
-
-private fun DrawScope.drawSakuraPetals(center: Offset, r: Float, swatch: PuddlePalette.TileSwatch) {
-    // Authentic 5-petal Japanese cherry blossom with notched tips
-    for (i in 0 until 5) {
-        rotate(degrees = i * 72f, pivot = center) {
-            val path = Path().apply {
-                moveTo(center.x, center.y)
-                cubicTo(
-                    center.x - r * 0.42f, center.y - r * 0.32f,
-                    center.x - r * 0.38f, center.y - r * 0.94f,
-                    center.x - r * 0.09f, center.y - r * 1.00f
-                )
-                // Signature Sakura V-notch at tip
-                lineTo(center.x, center.y - r * 0.86f)
-                lineTo(center.x + r * 0.09f, center.y - r * 1.00f)
-                cubicTo(
-                    center.x + r * 0.38f, center.y - r * 0.94f,
-                    center.x + r * 0.42f, center.y - r * 0.32f,
-                    center.x, center.y
-                )
-                close()
-            }
-            drawPath(
-                path = path,
-                brush = Brush.verticalGradient(
-                    colors = listOf(swatch.petalHighlight, swatch.petalMain, swatch.petalDeep),
-                    startY = center.y - r,
-                    endY = center.y
-                )
-            )
-        }
-    }
-}
-
-private fun DrawScope.drawIrisPetals(center: Offset, r: Float, swatch: PuddlePalette.TileSwatch) {
-    // 6 graceful tapered night-iris petals
-    for (i in 0 until 6) {
-        val inner = i % 2 == 1
-        val tip = if (inner) r * 0.92f else r * 1.02f
-        rotate(degrees = i * 60f, pivot = center) {
-            val path = Path().apply {
-                moveTo(center.x, center.y)
-                cubicTo(
-                    center.x - r * 0.30f, center.y - tip * 0.40f,
-                    center.x - r * 0.20f, center.y - tip * 0.82f,
-                    center.x, center.y - tip
-                )
-                cubicTo(
-                    center.x + r * 0.20f, center.y - tip * 0.82f,
-                    center.x + r * 0.30f, center.y - tip * 0.40f,
-                    center.x, center.y
-                )
-                close()
-            }
-            drawPath(
-                path = path,
-                brush = Brush.verticalGradient(
-                    colors = if (inner) {
-                        listOf(Color.White.copy(alpha = 0.88f), swatch.petalHighlight, swatch.petalMain)
-                    } else {
-                        listOf(swatch.petalHighlight, swatch.petalMain, swatch.petalDeep)
-                    },
-                    startY = center.y - tip,
-                    endY = center.y
-                )
-            )
-        }
-    }
-}
-
-/**
- * Draws a graceful top-down watercolor Koi fish silhouette gliding smoothly beneath the water
- * with an oscillating sine-wave tail.
- */
-fun DrawScope.drawSwimmingKoi(
-    center: Offset,
-    headingDeg: Float,
-    bodyLength: Float,
-    swimPhase: Float,
-    bodyColor: Color,
-    alpha: Float = 0.55f
-) {
-    val tailWag = sin(swimPhase) * bodyLength * 0.16f
-    val finFlutter = sin(swimPhase * 1.3f) * bodyLength * 0.05f
-
-    withTransform({
-        rotate(degrees = headingDeg, pivot = center)
-    }) {
-        val headX = center.x + bodyLength * 0.45f
-        val tailX = center.x - bodyLength * 0.55f
-        val cy = center.y
-
-        // Pectoral fins
-        val leftFin = Path().apply {
-            moveTo(center.x + bodyLength * 0.15f, cy - bodyLength * 0.10f)
-            quadraticTo(
-                center.x + bodyLength * 0.02f, cy - bodyLength * 0.34f - finFlutter,
-                center.x - bodyLength * 0.12f, cy - bodyLength * 0.14f
-            )
-            close()
-        }
-        val rightFin = Path().apply {
-            moveTo(center.x + bodyLength * 0.15f, cy + bodyLength * 0.10f)
-            quadraticTo(
-                center.x + bodyLength * 0.02f, cy + bodyLength * 0.34f + finFlutter,
-                center.x - bodyLength * 0.12f, cy + bodyLength * 0.14f
-            )
-            close()
-        }
-        drawPath(leftFin, color = Color.White.copy(alpha = alpha * 0.55f))
-        drawPath(rightFin, color = Color.White.copy(alpha = alpha * 0.55f))
-
-        // Flowing bifurcated tail fin
-        val tailPath = Path().apply {
-            moveTo(center.x - bodyLength * 0.32f, cy + tailWag * 0.35f)
-            quadraticTo(
-                tailX, cy - bodyLength * 0.20f + tailWag,
-                tailX - bodyLength * 0.14f, cy - bodyLength * 0.12f + tailWag * 1.15f
-            )
-            lineTo(tailX + bodyLength * 0.04f, cy + tailWag * 0.9f)
-            lineTo(tailX - bodyLength * 0.14f, cy + bodyLength * 0.12f + tailWag * 1.15f)
-            quadraticTo(
-                tailX, cy + bodyLength * 0.20f + tailWag,
-                center.x - bodyLength * 0.32f, cy + tailWag * 0.35f
-            )
-            close()
-        }
-        drawPath(tailPath, color = bodyColor.copy(alpha = alpha * 0.72f))
-
-        // Teardrop koi body
-        val bodyPath = Path().apply {
-            moveTo(headX, cy)
-            cubicTo(
-                headX - bodyLength * 0.08f, cy - bodyLength * 0.21f,
-                center.x - bodyLength * 0.12f, cy - bodyLength * 0.16f + tailWag * 0.15f,
-                center.x - bodyLength * 0.36f, cy + tailWag * 0.38f
-            )
-            cubicTo(
-                center.x - bodyLength * 0.12f, cy + bodyLength * 0.16f + tailWag * 0.15f,
-                headX - bodyLength * 0.08f, cy + bodyLength * 0.21f,
-                headX, cy
-            )
-            close()
-        }
-        drawPath(
-            path = bodyPath,
-            brush = Brush.horizontalGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = alpha * 0.85f),
-                    bodyColor.copy(alpha = alpha),
-                    bodyColor.copy(alpha = alpha * 0.95f)
-                ),
-                startX = tailX,
-                endX = headX
-            )
+        val expand = side * if (isHinted) 0.075f else 0.055f
+        drawRoundRect(
+            color = glowColor,
+            topLeft = Offset(left - expand, top - expand),
+            size = Size(side + expand * 2f, side + expand * 2f),
+            cornerRadius = CornerRadius(corner + expand, corner + expand)
         )
     }
+
+    // 3. Thick 3D darker jelly bottom bevel lip
+    drawRoundRect(
+        color = swatch.jellyLip,
+        topLeft = Offset(left, top + lipH),
+        size = Size(side, faceH),
+        cornerRadius = cr
+    )
+
+    // 4. Main plump jelly cushion gradient body
+    drawRoundRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                swatch.jellyTop,
+                swatch.jellyMid,
+                swatch.jellyBottom
+            ),
+            startY = top,
+            endY = top + faceH
+        ),
+        topLeft = Offset(left, top),
+        size = Size(side, faceH),
+        cornerRadius = cr
+    )
+
+    // 5. Crisp inner rim outline
+    drawRoundRect(
+        color = if (isBloomed) Color.White.copy(alpha = 0.70f) else swatch.jellyTop.copy(alpha = 0.55f),
+        topLeft = Offset(left + 0.8f, top + 0.8f),
+        size = Size(side - 1.6f, faceH - 1.6f),
+        cornerRadius = cr,
+        style = Stroke(width = if (isBloomed) 2.0f else 1.2f)
+    )
+
+    // 6. Signature glossy candy top-half shine + specular oval glint
+    drawRoundRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (isBloomed) 0.52f else 0.38f),
+                Color.White.copy(alpha = 0.04f)
+            ),
+            startY = top + faceH * 0.05f,
+            endY = top + faceH * 0.46f
+        ),
+        topLeft = Offset(left + side * 0.09f, top + faceH * 0.06f),
+        size = Size(side * 0.82f, faceH * 0.38f),
+        cornerRadius = CornerRadius(corner * 0.72f, corner * 0.72f)
+    )
+
+    // Tiny angled candy highlight pill at top-left
+    rotate(degrees = -28f, pivot = Offset(left + side * 0.22f, top + faceH * 0.17f)) {
+        drawOval(
+            color = Color.White.copy(alpha = 0.62f),
+            topLeft = Offset(left + side * 0.15f, top + faceH * 0.12f),
+            size = Size(side * 0.15f, faceH * 0.08f)
+        )
+    }
+
+    // 7. Sculpted 3D embossed symbol inside the jelly cushion
+    val symCenter = Offset(left + side * 0.5f, top + faceH * 0.53f)
+    val symRadius = side * 0.27f
+
+    // Recessed darker jelly shadow offset slightly down
+    drawEmbossedTileSymbol(
+        tileColor = tileColor,
+        center = Offset(symCenter.x, symCenter.y + side * 0.028f),
+        radius = symRadius,
+        fillColor = swatch.symbolRecessedStroke,
+        strokeColor = swatch.symbolRecessedStroke
+    )
+
+    // Raised bright 3D symbol face
+    val mainSymFill = if (highContrastSymbol) Color.White else swatch.symbolFillLight
+    drawEmbossedTileSymbol(
+        tileColor = tileColor,
+        center = symCenter,
+        radius = symRadius,
+        fillColor = mainSymFill,
+        strokeColor = swatch.symbolRecessedStroke
+    )
 }
 
 /**
- * Draws a floating notched botanical lily pad with subtle radial leaf veins.
+ * Draws the 5 bespoke symbols (Droplet, Sun, Leaf, Star, Moon) with chunky rounded 3D contours.
  */
-fun DrawScope.drawLilyPad(
+fun DrawScope.drawEmbossedTileSymbol(
+    tileColor: TileColor,
     center: Offset,
     radius: Float,
-    rotationDeg: Float,
-    padColor: Color,
-    veinColor: Color,
-    alpha: Float = 1f
+    fillColor: Color,
+    strokeColor: Color
 ) {
-    withTransform({
-        rotate(degrees = rotationDeg, pivot = center)
-    }) {
-        // Soft water shadow
-        drawCircle(
-            color = Color(0x3003110F),
-            radius = radius * 1.03f,
-            center = Offset(center.x + 2f, center.y + 4f)
-        )
-        val path = Path().apply {
-            moveTo(center.x, center.y)
-            val startAngle = 0.22
-            val sweepSteps = 26
-            val totalAngle = 2.0 * PI - 0.44
-            for (i in 0..sweepSteps) {
-                val a = startAngle + (totalAngle * i / sweepSteps)
-                lineTo(
-                    center.x + (cos(a) * radius).toFloat(),
-                    center.y + (sin(a) * radius).toFloat()
-                )
-            }
-            close()
-        }
-        drawPath(path, color = padColor.copy(alpha = alpha))
-
-        // Subtle radial botanical veins
-        for (i in 1..5) {
-            val a = 0.6 + i * 0.85
-            drawLine(
-                color = veinColor.copy(alpha = alpha * 0.35f),
-                start = center,
-                end = Offset(
-                    center.x + (cos(a) * radius * 0.78f).toFloat(),
-                    center.y + (sin(a) * radius * 0.78f).toFloat()
-                ),
-                strokeWidth = 1.2f,
-                cap = StrokeCap.Round
-            )
-        }
+    when (tileColor) {
+        TileColor.RED_DROPLET -> drawPlumpDroplet(center, radius, fillColor, strokeColor)
+        TileColor.YELLOW_SUN -> drawPlumpSun(center, radius, fillColor, strokeColor)
+        TileColor.GREEN_LEAF -> drawPlumpLeaf(center, radius, fillColor, strokeColor)
+        TileColor.BLUE_STAR -> drawPlumpRoundedStar(center, radius, fillColor, strokeColor)
+        TileColor.PURPLE_MOON -> drawPlumpMoon(center, radius, fillColor, strokeColor)
     }
 }
 
 /**
- * Draws bespoke, high-contrast botanical symbols for colour-blind accessibility:
- * - Droplet (Azure)
- * - Sun (Marigold)
- * - Leaf (Emerald)
- * - Star (Sakura)
- * - Moon (Wisteria)
+ * Compatibility helper for simple flat symbol rendering.
  */
 fun DrawScope.drawTileSymbol(
     tileColor: TileColor,
@@ -449,130 +174,471 @@ fun DrawScope.drawTileSymbol(
     color: Color,
     alpha: Float = 1f
 ) {
-    val drawColor = color.copy(alpha = color.alpha * alpha)
-    when (tileColor) {
-        TileColor.AZURE_DROPLET -> drawDropletSymbol(center, radius, drawColor)
-        TileColor.MARIGOLD_SUN -> drawSunSymbol(center, radius, drawColor)
-        TileColor.EMERALD_LEAF -> drawLeafSymbol(center, radius, drawColor)
-        TileColor.SAKURA_STAR -> drawStarSymbol(center, radius, drawColor)
-        TileColor.WISTERIA_MOON -> drawMoonSymbol(center, radius, drawColor)
-    }
+    val c = color.copy(alpha = color.alpha * alpha)
+    drawEmbossedTileSymbol(tileColor, center, radius, c, c.copy(alpha = c.alpha * 0.5f))
 }
 
-private fun DrawScope.drawDropletSymbol(center: Offset, r: Float, color: Color) {
+private fun DrawScope.drawPlumpDroplet(center: Offset, r: Float, fill: Color, rim: Color) {
     val path = Path().apply {
         moveTo(center.x, center.y - r * 1.02f)
         cubicTo(
-            center.x + r * 0.72f, center.y - r * 0.15f,
-            center.x + r * 0.85f, center.y + r * 0.35f,
-            center.x + r * 0.70f, center.y + r * 0.65f
+            center.x + r * 0.68f, center.y - r * 0.18f,
+            center.x + r * 0.84f, center.y + r * 0.34f,
+            center.x + r * 0.68f, center.y + r * 0.66f
         )
         cubicTo(
-            center.x + r * 0.52f, center.y + r * 1.02f,
-            center.x - r * 0.52f, center.y + r * 1.02f,
-            center.x - r * 0.70f, center.y + r * 0.65f
+            center.x + r * 0.48f, center.y + r * 1.04f,
+            center.x - r * 0.48f, center.y + r * 1.04f,
+            center.x - r * 0.68f, center.y + r * 0.66f
         )
         cubicTo(
-            center.x - r * 0.85f, center.y + r * 0.35f,
-            center.x - r * 0.72f, center.y - r * 0.15f,
+            center.x - r * 0.84f, center.y + r * 0.34f,
+            center.x - r * 0.68f, center.y - r * 0.18f,
             center.x, center.y - r * 1.02f
         )
         close()
     }
-    drawPath(path = path, color = color)
-}
-
-private fun DrawScope.drawSunSymbol(center: Offset, r: Float, color: Color) {
-    drawCircle(color = color, radius = r * 0.48f, center = center)
-    val rayStroke = (r * 0.19f).coerceAtLeast(1.5f)
-    val inner = r * 0.68f
-    val outer = r * 1.02f
-    for (i in 0 until 8) {
-        val angle = i * (PI / 4.0)
-        val dx = cos(angle).toFloat()
-        val dy = sin(angle).toFloat()
-        drawLine(
-            color = color,
-            start = Offset(center.x + dx * inner, center.y + dy * inner),
-            end = Offset(center.x + dx * outer, center.y + dy * outer),
-            strokeWidth = rayStroke,
-            cap = StrokeCap.Round
-        )
+    drawPath(path, color = fill)
+    drawPath(path, color = rim.copy(alpha = 0.45f), style = Stroke(width = (r * 0.10f).coerceAtLeast(1.1f), join = StrokeJoin.Round))
+    // Cute curved left highlight glint inside droplet
+    val glint = Path().apply {
+        moveTo(center.x - r * 0.30f, center.y + r * 0.12f)
+        quadraticTo(center.x - r * 0.46f, center.y + r * 0.42f, center.x - r * 0.24f, center.y + r * 0.64f)
     }
-}
-
-private fun DrawScope.drawLeafSymbol(center: Offset, r: Float, color: Color) {
-    val leafPath = Path().apply {
-        moveTo(center.x - r * 0.72f, center.y + r * 0.72f)
-        cubicTo(
-            center.x - r * 0.85f, center.y - r * 0.45f,
-            center.x + r * 0.10f, center.y - r * 0.92f,
-            center.x + r * 0.82f, center.y - r * 0.82f
-        )
-        cubicTo(
-            center.x + r * 0.92f, center.y - r * 0.10f,
-            center.x + r * 0.45f, center.y + r * 0.85f,
-            center.x - r * 0.72f, center.y + r * 0.72f
-        )
-        close()
-    }
-    drawPath(path = leafPath, color = color)
-
-    drawLine(
-        color = Color(0x66081A15),
-        start = Offset(center.x - r * 0.54f, center.y + r * 0.54f),
-        end = Offset(center.x + r * 0.42f, center.y - r * 0.42f),
-        strokeWidth = (r * 0.15f).coerceAtLeast(1.2f),
-        cap = StrokeCap.Round
+    drawPath(
+        path = glint,
+        color = Color.White.copy(alpha = 0.55f),
+        style = Stroke(width = (r * 0.14f).coerceAtLeast(1.3f), cap = StrokeCap.Round)
     )
 }
 
-private fun DrawScope.drawStarSymbol(center: Offset, r: Float, color: Color) {
-    val points = 5
-    val outerR = r * 1.05f
-    val innerR = r * 0.46f
-    val path = Path()
-    for (i in 0 until points * 2) {
-        val angle = -PI / 2.0 + i * (PI / points)
+private fun DrawScope.drawPlumpSun(center: Offset, r: Float, fill: Color, rim: Color) {
+    // 8 plump triangular/petal sun rays around central sun disc
+    val rayCount = 8
+    for (i in 0 until rayCount) {
+        rotate(degrees = i * 45f, pivot = center) {
+            val ray = Path().apply {
+                moveTo(center.x - r * 0.18f, center.y - r * 0.62f)
+                quadraticTo(center.x, center.y - r * 1.12f, center.x + r * 0.18f, center.y - r * 0.62f)
+                close()
+            }
+            drawPath(ray, color = fill)
+            drawPath(ray, color = rim.copy(alpha = 0.4f), style = Stroke(width = 1f, join = StrokeJoin.Round))
+        }
+    }
+    drawCircle(color = fill, radius = r * 0.52f, center = center)
+    drawCircle(
+        color = rim.copy(alpha = 0.48f),
+        radius = r * 0.52f,
+        center = center,
+        style = Stroke(width = (r * 0.10f).coerceAtLeast(1.1f))
+    )
+}
+
+private fun DrawScope.drawPlumpLeaf(center: Offset, r: Float, fill: Color, rim: Color) {
+    val path = Path().apply {
+        moveTo(center.x - r * 0.76f, center.y + r * 0.74f)
+        cubicTo(
+            center.x - r * 0.88f, center.y - r * 0.42f,
+            center.x + r * 0.08f, center.y - r * 0.94f,
+            center.x + r * 0.84f, center.y - r * 0.80f
+        )
+        cubicTo(
+            center.x + r * 0.92f, center.y - r * 0.06f,
+            center.x + r * 0.42f, center.y + r * 0.88f,
+            center.x - r * 0.76f, center.y + r * 0.74f
+        )
+        close()
+    }
+    drawPath(path, color = fill)
+    drawPath(path, color = rim.copy(alpha = 0.48f), style = Stroke(width = (r * 0.10f).coerceAtLeast(1.1f), join = StrokeJoin.Round))
+    // Curved center leaf midrib vein
+    val vein = Path().apply {
+        moveTo(center.x - r * 0.62f, center.y + r * 0.62f)
+        quadraticTo(center.x - r * 0.06f, center.y + r * 0.08f, center.x + r * 0.50f, center.y - r * 0.48f)
+    }
+    drawPath(
+        path = vein,
+        color = rim.copy(alpha = 0.55f),
+        style = Stroke(width = (r * 0.13f).coerceAtLeast(1.3f), cap = StrokeCap.Round)
+    )
+}
+
+private fun DrawScope.drawPlumpRoundedStar(center: Offset, r: Float, fill: Color, rim: Color) {
+    val path = buildPlumpStarPath(center, outerR = r * 1.04f, innerR = r * 0.54f)
+    drawPath(path, color = fill)
+    drawPath(
+        path = path,
+        color = rim.copy(alpha = 0.48f),
+        style = Stroke(width = (r * 0.11f).coerceAtLeast(1.1f), join = StrokeJoin.Round)
+    )
+}
+
+private fun DrawScope.drawPlumpMoon(center: Offset, r: Float, fill: Color, rim: Color) {
+    val path = Path().apply {
+        moveTo(center.x + r * 0.30f, center.y - r * 0.88f)
+        cubicTo(
+            center.x - r * 0.94f, center.y - r * 0.82f,
+            center.x - r * 0.94f, center.y + r * 0.82f,
+            center.x + r * 0.30f, center.y + r * 0.88f
+        )
+        cubicTo(
+            center.x + r * 0.64f, center.y + r * 0.82f,
+            center.x + r * 0.80f, center.y + r * 0.60f,
+            center.x + r * 0.76f, center.y + r * 0.50f
+        )
+        cubicTo(
+            center.x - r * 0.05f, center.y + r * 0.50f,
+            center.x - r * 0.05f, center.y - r * 0.50f,
+            center.x + r * 0.76f, center.y - r * 0.50f
+        )
+        cubicTo(
+            center.x + r * 0.80f, center.y - r * 0.60f,
+            center.x + r * 0.64f, center.y - r * 0.82f,
+            center.x + r * 0.30f, center.y - r * 0.88f
+        )
+        close()
+    }
+    drawPath(path, color = fill)
+    drawPath(path, color = rim.copy(alpha = 0.48f), style = Stroke(width = (r * 0.10f).coerceAtLeast(1.1f), join = StrokeJoin.Round))
+}
+
+/**
+ * Builds a plump, friendly rounded-tip 5-point cartoon star path (like Royal Match / Supercell stars).
+ */
+fun buildPlumpStarPath(center: Offset, outerR: Float, innerR: Float): Path {
+    val pts = Array(10) { i ->
+        val angle = -PI / 2.0 + i * (PI / 5.0)
         val rad = if (i % 2 == 0) outerR else innerR
-        val x = center.x + (cos(angle) * rad).toFloat()
-        val y = center.y + (sin(angle) * rad).toFloat()
-        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        Offset(
+            center.x + (cos(angle) * rad).toFloat(),
+            center.y + (sin(angle) * rad).toFloat()
+        )
+    }
+    val path = Path()
+    for (i in 0 until 10) {
+        val prev = pts[(i + 9) % 10]
+        val curr = pts[i]
+        val next = pts[(i + 1) % 10]
+        val p1 = Offset(curr.x + (prev.x - curr.x) * 0.22f, curr.y + (prev.y - curr.y) * 0.22f)
+        val p2 = Offset(curr.x + (next.x - curr.x) * 0.22f, curr.y + (next.y - curr.y) * 0.22f)
+        if (i == 0) path.moveTo(p1.x, p1.y) else path.lineTo(p1.x, p1.y)
+        path.quadraticTo(curr.x, curr.y, p2.x, p2.y)
     }
     path.close()
-    drawPath(path = path, color = color)
+    return path
 }
 
-private fun DrawScope.drawMoonSymbol(center: Offset, r: Float, color: Color) {
-    val path = Path().apply {
-        moveTo(center.x + r * 0.28f, center.y - r * 0.92f)
-        cubicTo(
-            center.x - r * 0.96f, center.y - r * 0.84f,
-            center.x - r * 0.96f, center.y + r * 0.84f,
-            center.x + r * 0.28f, center.y + r * 0.92f
+/**
+ * Draws a plump glossy 3D Golden Star (used in HUD, Win Popup, and Level Map).
+ */
+fun DrawScope.drawGlossy3DStar(
+    center: Offset,
+    radius: Float,
+    earned: Boolean
+) {
+    if (!earned) {
+        val emptyPath = buildPlumpStarPath(center, radius, radius * 0.54f)
+        drawPath(emptyPath, color = Color(0x408C5E2A))
+        drawPath(
+            path = emptyPath,
+            color = Color(0x75A6753F),
+            style = Stroke(width = (radius * 0.12f).coerceAtLeast(1.4f), join = StrokeJoin.Round)
         )
-        cubicTo(
-            center.x + r * 0.62f, center.y + r * 0.86f,
-            center.x + r * 0.78f, center.y + r * 0.64f,
-            center.x + r * 0.78f, center.y + r * 0.54f
+        return
+    }
+
+    // Drop shadow
+    val shadowPath = buildPlumpStarPath(Offset(center.x, center.y + radius * 0.12f), radius, radius * 0.54f)
+    drawPath(shadowPath, color = Color(0x556E3B00))
+
+    val starPath = buildPlumpStarPath(center, radius, radius * 0.54f)
+    drawPath(
+        path = starPath,
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                PuddlePalette.StarGoldTop,
+                PuddlePalette.StarGoldMid,
+                PuddlePalette.StarGoldBottom
+            ),
+            startY = center.y - radius,
+            endY = center.y + radius
         )
-        cubicTo(
-            center.x - r * 0.08f, center.y + r * 0.55f,
-            center.x - r * 0.08f, center.y - r * 0.55f,
-            center.x + r * 0.78f, center.y - r * 0.54f
+    )
+    drawPath(
+        path = starPath,
+        color = PuddlePalette.StarGoldOutline,
+        style = Stroke(width = (radius * 0.13f).coerceAtLeast(1.6f), join = StrokeJoin.Round)
+    )
+
+    // Inner creamy shine star
+    val innerShine = buildPlumpStarPath(
+        Offset(center.x, center.y - radius * 0.06f),
+        radius * 0.62f,
+        radius * 0.34f
+    )
+    drawPath(
+        path = innerShine,
+        brush = Brush.verticalGradient(
+            colors = listOf(Color.White.copy(alpha = 0.65f), Color.Transparent),
+            startY = center.y - radius * 0.7f,
+            endY = center.y + radius * 0.2f
         )
+    )
+}
+
+/**
+ * Draws the adorable Sad Blue Raindrop Mascot from the "Out of Drops!" panel
+ * (glossy 3D blue teardrop body, little green leaf sprout on top, worried eyebrows,
+ * big shiny eyes with white catchlights, and cute sad frown).
+ */
+fun DrawScope.drawSadRaindropMascot(
+    center: Offset,
+    radius: Float
+) {
+    // Ground contact shadow
+    drawOval(
+        color = Color(0x44120A2A),
+        topLeft = Offset(center.x - radius * 0.75f, center.y + radius * 0.78f),
+        size = Size(radius * 1.5f, radius * 0.34f)
+    )
+
+    // Cute green leaf sprout curling off top-left of head
+    val leafOrigin = Offset(center.x - radius * 0.12f, center.y - radius * 0.96f)
+    val leafPath = Path().apply {
+        moveTo(leafOrigin.x, leafOrigin.y)
         cubicTo(
-            center.x + r * 0.78f, center.y - r * 0.64f,
-            center.x + r * 0.62f, center.y - r * 0.86f,
-            center.x + r * 0.28f, center.y - r * 0.92f
+            leafOrigin.x - radius * 0.65f, leafOrigin.y - radius * 0.35f,
+            leafOrigin.x - radius * 0.78f, leafOrigin.y + radius * 0.18f,
+            leafOrigin.x - radius * 0.15f, leafOrigin.y + radius * 0.12f
         )
         close()
     }
-    drawPath(path = path, color = color)
+    drawPath(leafPath, color = Color(0xFF5CE036))
+    drawPath(leafPath, color = Color(0xFF1F7A0A), style = Stroke(width = 2.4f, join = StrokeJoin.Round))
 
-    drawCircle(
-        color = color.copy(alpha = color.alpha * 0.88f),
-        radius = r * 0.14f,
-        center = Offset(center.x + r * 0.44f, center.y)
+    // Plump 3D Blue Teardrop Body
+    val bodyPath = Path().apply {
+        moveTo(center.x, center.y - radius * 1.08f)
+        cubicTo(
+            center.x + radius * 0.76f, center.y - radius * 0.22f,
+            center.x + radius * 0.96f, center.y + radius * 0.36f,
+            center.x + radius * 0.76f, center.y + radius * 0.72f
+        )
+        cubicTo(
+            center.x + radius * 0.50f, center.y + radius * 1.04f,
+            center.x - radius * 0.50f, center.y + radius * 1.04f,
+            center.x - radius * 0.76f, center.y + radius * 0.72f
+        )
+        cubicTo(
+            center.x - radius * 0.96f, center.y + radius * 0.36f,
+            center.x - radius * 0.76f, center.y - radius * 0.22f,
+            center.x, center.y - radius * 1.08f
+        )
+        close()
+    }
+    drawPath(
+        path = bodyPath,
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color(0xFF8CD9FF),
+                Color(0xFF339CFF),
+                Color(0xFF1360C4)
+            ),
+            center = Offset(center.x - radius * 0.22f, center.y - radius * 0.15f),
+            radius = radius * 1.35f
+        )
     )
+    drawPath(
+        path = bodyPath,
+        color = Color(0xFF0A3A82),
+        style = Stroke(width = 3.2f, join = StrokeJoin.Round)
+    )
+
+    // Glossy left water shine
+    rotate(degrees = -18f, pivot = Offset(center.x - radius * 0.42f, center.y - radius * 0.12f)) {
+        drawOval(
+            color = Color.White.copy(alpha = 0.52f),
+            topLeft = Offset(center.x - radius * 0.52f, center.y - radius * 0.30f),
+            size = Size(radius * 0.22f, radius * 0.42f)
+        )
+    }
+
+    // Big glossy cartoon eyes
+    val eyeY = center.y + radius * 0.18f
+    val leftEye = Offset(center.x - radius * 0.26f, eyeY)
+    val rightEye = Offset(center.x + radius * 0.26f, eyeY)
+    val eyeR = radius * 0.135f
+
+    for (eye in listOf(leftEye, rightEye)) {
+        drawCircle(color = Color(0xFF14224A), radius = eyeR, center = eye)
+        drawCircle(
+            color = Color.White,
+            radius = eyeR * 0.38f,
+            center = Offset(eye.x - eyeR * 0.28f, eye.y - eyeR * 0.28f)
+        )
+    }
+
+    // Worried upward-slanted eyebrows
+    drawLine(
+        color = Color(0xFF14224A),
+        start = Offset(leftEye.x - eyeR * 1.1f, leftEye.y - eyeR * 1.25f),
+        end = Offset(leftEye.x + eyeR * 0.7f, leftEye.y - eyeR * 1.75f),
+        strokeWidth = (radius * 0.07f).coerceAtLeast(2.2f),
+        cap = StrokeCap.Round
+    )
+    drawLine(
+        color = Color(0xFF14224A),
+        start = Offset(rightEye.x - eyeR * 0.7f, rightEye.y - eyeR * 1.75f),
+        end = Offset(rightEye.x + eyeR * 1.1f, rightEye.y - eyeR * 1.25f),
+        strokeWidth = (radius * 0.07f).coerceAtLeast(2.2f),
+        cap = StrokeCap.Round
+    )
+
+    // Rosy cheeks
+    drawOval(
+        color = Color(0x55FF6B9D),
+        topLeft = Offset(leftEye.x - eyeR * 1.4f, eyeY + eyeR * 0.85f),
+        size = Size(eyeR * 1.5f, eyeR * 0.85f)
+    )
+    drawOval(
+        color = Color(0x55FF6B9D),
+        topLeft = Offset(rightEye.x - eyeR * 0.1f, eyeY + eyeR * 0.85f),
+        size = Size(eyeR * 1.5f, eyeR * 0.85f)
+    )
+
+    // Cute sad curved frown
+    val frown = Path().apply {
+        moveTo(center.x - radius * 0.17f, center.y + radius * 0.52f)
+        quadraticTo(
+            center.x, center.y + radius * 0.36f,
+            center.x + radius * 0.17f, center.y + radius * 0.52f
+        )
+    }
+    drawPath(
+        path = frown,
+        color = Color(0xFF14224A),
+        style = Stroke(width = (radius * 0.075f).coerceAtLeast(2.2f), cap = StrokeCap.Round)
+    )
+}
+
+/**
+ * Draws the cute cartoon white-gloved tutorial pointer hand from the Gameplay panel.
+ */
+fun DrawScope.drawCartoonPointerHand(
+    tipPosition: Offset,
+    sizePx: Float
+) {
+    val s = sizePx
+    rotate(degrees = -22f, pivot = tipPosition) {
+        val handPath = Path().apply {
+            // Index fingertip at tipPosition
+            moveTo(tipPosition.x - s * 0.13f, tipPosition.y + s * 0.42f)
+            lineTo(tipPosition.x - s * 0.13f, tipPosition.y + s * 0.08f)
+            quadraticTo(tipPosition.x, tipPosition.y - s * 0.06f, tipPosition.x + s * 0.13f, tipPosition.y + s * 0.08f)
+            lineTo(tipPosition.x + s * 0.13f, tipPosition.y + s * 0.34f)
+            // Curled middle/ring/pinky knuckles
+            quadraticTo(tipPosition.x + s * 0.36f, tipPosition.y + s * 0.28f, tipPosition.x + s * 0.42f, tipPosition.y + s * 0.46f)
+            quadraticTo(tipPosition.x + s * 0.54f, tipPosition.y + s * 0.56f, tipPosition.x + s * 0.46f, tipPosition.y + s * 0.78f)
+            // Rounded palm down to wrist cuff
+            quadraticTo(tipPosition.x + s * 0.38f, tipPosition.y + s * 0.98f, tipPosition.x + s * 0.04f, tipPosition.y + s * 0.98f)
+            quadraticTo(tipPosition.x - s * 0.28f, tipPosition.y + s * 0.96f, tipPosition.x - s * 0.34f, tipPosition.y + s * 0.68f)
+            // Thumb tucked out left
+            quadraticTo(tipPosition.x - s * 0.42f, tipPosition.y + s * 0.46f, tipPosition.x - s * 0.24f, tipPosition.y + s * 0.40f)
+            close()
+        }
+
+        // Drop shadow
+        drawCircle(
+            color = Color(0x451F0F05),
+            radius = s * 0.38f,
+            center = Offset(tipPosition.x + s * 0.10f, tipPosition.y + s * 0.62f)
+        )
+        drawPath(
+            path = handPath,
+            brush = Brush.linearGradient(
+                colors = listOf(Color.White, Color(0xFFEBDED5)),
+                start = tipPosition,
+                end = Offset(tipPosition.x + s * 0.3f, tipPosition.y + s)
+            )
+        )
+        drawPath(
+            path = handPath,
+            color = Color(0xFF3B2418),
+            style = Stroke(width = (s * 0.065f).coerceAtLeast(2.2f), join = StrokeJoin.Round)
+        )
+    }
+}
+
+/**
+ * Draws a plump blooming pink cartoon lotus flower on two lime lily pads (used in Logo & Win Garland).
+ */
+fun DrawScope.drawCartoonPinkLotus(
+    center: Offset,
+    radius: Float
+) {
+    // Left & right green lily leaves
+    val leftLeaf = Path().apply {
+        moveTo(center.x, center.y + radius * 0.36f)
+        cubicTo(
+            center.x - radius * 1.25f, center.y + radius * 0.62f,
+            center.x - radius * 1.38f, center.y - radius * 0.16f,
+            center.x - radius * 0.42f, center.y + radius * 0.04f
+        )
+        close()
+    }
+    val rightLeaf = Path().apply {
+        moveTo(center.x, center.y + radius * 0.36f)
+        cubicTo(
+            center.x + radius * 1.25f, center.y + radius * 0.62f,
+            center.x + radius * 1.38f, center.y - radius * 0.16f,
+            center.x + radius * 0.42f, center.y + radius * 0.04f
+        )
+        close()
+    }
+    drawPath(leftLeaf, color = Color(0xFF45C722))
+    drawPath(leftLeaf, color = Color(0xFF1F730A), style = Stroke(width = 2.2f, join = StrokeJoin.Round))
+    drawPath(rightLeaf, color = Color(0xFF5CE032))
+    drawPath(rightLeaf, color = Color(0xFF1F730A), style = Stroke(width = 2.2f, join = StrokeJoin.Round))
+
+    // 5 layered pink lotus petals
+    val angles = listOf(-46f, 46f, -22f, 22f, 0f)
+    val colors = listOf(
+        Color(0xFFF55897),
+        Color(0xFFF55897),
+        Color(0xFFFF7EB3),
+        Color(0xFFFF7EB3),
+        Color(0xFFFFA6CC)
+    )
+    for (i in angles.indices) {
+        rotate(degrees = angles[i], pivot = Offset(center.x, center.y + radius * 0.32f)) {
+            val petal = Path().apply {
+                moveTo(center.x, center.y + radius * 0.32f)
+                cubicTo(
+                    center.x - radius * 0.36f, center.y + radius * 0.02f,
+                    center.x - radius * 0.30f, center.y - radius * 0.62f,
+                    center.x, center.y - radius * 0.88f
+                )
+                cubicTo(
+                    center.x + radius * 0.30f, center.y - radius * 0.62f,
+                    center.x + radius * 0.36f, center.y + radius * 0.02f,
+                    center.x, center.y + radius * 0.32f
+                )
+                close()
+            }
+            drawPath(
+                path = petal,
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color(0xFFFFD6E8), colors[i], Color(0xFFD93678)),
+                    startY = center.y - radius * 0.9f,
+                    endY = center.y + radius * 0.32f
+                )
+            )
+            drawPath(
+                path = petal,
+                color = Color(0xFFA81D58),
+                style = Stroke(width = 1.8f, join = StrokeJoin.Round)
+            )
+        }
+    }
 }

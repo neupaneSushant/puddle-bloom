@@ -75,16 +75,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat <<EOF > release-notes.md
-          ## Puddle Bloom ${TAG_NAME} — Artisanal Koi & Botanical Sanctuary Edition
+          ## Puddle Bloom ${TAG_NAME} — Fairy-Tale Lotus Kingdom & 3D Glossy Jelly Edition
 
-          A Play Store-ready **Japanese Watercolor & Glazed Porcelain** colour-flood puzzle game for Android (API 26+ / Android 8.0+).
+          A Play Store-ready **3D Glossy Candy & Fairy-Tale Kingdom** colour-flood puzzle game for Android (API 26+ / Android 8.0+).
 
-          ### What's New in ${TAG_NAME}
-          - **Interactive Koi & Lotus Sanctuary Home:** Living pond diorama with 3 swimming watercolor Koi, floating lily pads, lotus blossoms, and touch-interactive water ripples & chimes.
-          - **6 Handcrafted Botanical Biomes:** Distinct chapter atmospheres (*Morning Moss Courtyard*, *Misty Bamboo Stream*, *Sunlit Hinoki Veranda*, *Paper Lantern Dusk*, *Sakura Rain Terrace*, *Starlit Kintsugi Basin*) with Komorebi sunbeams, swaying bamboo foliage, and carved Kintsugi basins.
-          - **True Connected Liquid Pond & Unfurling Flowers:** Corner-aware water union geometry with animated caustics, swimming Koi inside your bloomed pond, arcing raindrop projectiles, and 5 distinct multi-petal botanical species (*Water Lotus, Marigold, Clover Rosette, Sakura, Night Iris*) unfurling petal-by-petal while keeping each tile's colour and colour-blind emblem.
-          - **Tactile 3D Glazed Porcelain Controls:** Physical spring-depressing ceramic stones with press-and-hold frontier preview, crystal teardrop vessel, and curved bamboo stem with hanging dewdrops.
-          - **Winding Koi-Stream Saga Map & Editorial Typography:** Sinusoidal flowing river map across 120+ levels, bundled **DM Serif Display** + **Poppins** fonts, Sanctuary Journal stats, **Zen Pass (Ad-Free Mode)**, acoustic rosewood marimba + gentle rain-on-leaves soundscape, and high-res **1080×1350 PNG Botanical Postcard** sharing.
+          ### Highlights in ${TAG_NAME}
+          - **Fairy-Tale Waterfall Kingdom Home:** Painted sunny castle & waterfall lotus-pond backdrop with touch-interactive water ripples, 3D extruded **"Puddle Bloom"** splash logo with pink lotus crown, carved wooden **"Flood the board, make it bloom!"** plaque, and bouncy 3D candy buttons (**Play, Daily Challenge, Levels, Achievements**).
+          - **3D Glossy Jelly Tiles & Wildflower Meadow Board:** Cream-ivory board tray on a painted sunny daisy lawn with plump 3D jelly tiles (**Red/Droplet, Yellow/Sun, Green/Leaf, Blue/Star, Purple/Moon**), radiant territory border, squash-and-stretch cascade waves, and cartoon white-gloved tutorial hand.
+          - **Carved Wooden Palette Tray & Cream Parchment HUD:** Cream **Drops / 3D Golden Stars** HUD with purple **Level** pill & **Pause** button, walnut wooden palette dock, purple **Undo / Hint / Restart** pills with red count badges, and the slide-in **"Hint — Try the red colour!"** lightbulb card.
+          - **Level Complete & Out of Drops Popups:** Arched royal-purple ribbon banners, rotating golden sunburst & 3 huge 3D stars on win, rainy dusk hills with the animated **Sad Blue Raindrop Mascot** on near-miss, **7-Day Streak** tracker with flame/checkmarks/gift box, Achievements, and PNG Postcard sharing.
 
           ### Install
           Download **\`puddle-bloom-${TAG_NAME}.apk\`** below and install on any Android 8.0+ device.
@@ -96,5 +95,5 @@ jobs:
           gh release create "$TAG_NAME" \
             "puddle-bloom-${TAG_NAME}.apk" \
             "puddle-bloom-${TAG_NAME}.apk.sha256" \
-            --title "Puddle Bloom ${TAG_NAME} — Artisanal Sanctuary Edition" \
+            --title "Puddle Bloom ${TAG_NAME}" \
             --notes-file release-notes.md

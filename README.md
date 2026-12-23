@@ -1,34 +1,24 @@
-# Puddle Bloom — Artisanal Koi & Botanical Sanctuary Edition
+# Puddle Bloom
 
-A handcrafted **Japanese watercolor & glazed-porcelain colour-flood puzzle game** for Android built with Kotlin & Jetpack Compose.
+A vibrant, juicy **3D Glossy Candy & Fairy-Tale Lotus Kingdom colour-flood puzzle game** for Android built with Kotlin & Jetpack Compose.
 
 ## Download
 
-Grab the signed, Play Store-ready Android APK (`puddle-bloom-v2.0.0.apk`, Android 8.0+ / API 26+) directly from [GitHub Releases](https://github.com/neupaneSushant/puddle-bloom/releases).
+Grab the signed, Play Store-ready Android APK (`puddle-bloom-v3.0.0.apk`, Android 8.0+ / API 26+) directly from [GitHub Releases](https://github.com/neupaneSushant/puddle-bloom/releases).
 
-## Artisanal Craft & Visual Direction (v2.0.0)
+## Graphics & Visual Highlights (v3.0.0)
 
-- **Interactive Koi & Lotus Sanctuary Home Screen:** Opens into a living courtyard pond where 3 watercolor Koi fish glide beneath swaying lily pads and blooming lotuses. Touching anywhere on the water spawns concentric ripples and acoustic water-marimba chimes.
-- **6 Handcrafted Botanical Biomes:** Each difficulty chapter has its own distinct watercolor atmosphere, Komorebi sunbeams, swaying bamboo/fern foliage, and carved Hinoki/stone Kintsugi basin (*Morning Moss Courtyard*, *Misty Bamboo Stream*, *Sunlit Hinoki Veranda*, *Paper Lantern Dusk*, *Sakura Rain Terrace*, and *Starlit Kintsugi Basin*).
-- **Seamless Connected Liquid Pond & Unfurling Flowers:**
-  - Corner-aware contour union merges connected bloomed cells into one continuous shimmering pond with rounded outer shores, tangent Kintsugi water meniscus, animated water caustics, and swimming Koi silhouettes.
-  - Arcing raindrop projectiles splash into the frontier and trigger hop-by-hop waves where 3D carved ceramic stones submerge and unfurl petal-by-petal into **5 distinct botanical species** (*Water Lotus*, *Calendula Marigold*, *Ginkgo Clover*, *Notched Sakura*, *Night Iris*)—preserving each tile's original colour and colour-blind emblem.
-- **Physical 3D Glazed Porcelain Controls & Live Touch Preview:**
-  - Sculpted ceramic stones physically depress downward with spring rebound and reveal a live frontier levitation + `+N` capture preview when held.
-  - Custom crystal teardrop vessel & curved bamboo stem holding glistening hanging dewdrops for remaining moves.
-- **Winding Koi-Stream Saga Map:** Full-screen sinusoidal flowing river map winding across all 6 biomes with lotus-crowned 3-star stepping stones.
-- **Editorial Typography:** Bundled OFL **DM Serif Display** + **Poppins** typography (zero generic Material buttons or progress bars).
-- **Acoustic Rosewood Marimba & Courtyard Rain Soundscape:** Real-time synthesized rosewood marimba + Minnaert water-bubble chirp notes + toggleable Paul-Kellet pink-noise rain-on-bamboo soundscape.
-- **High-Res Botanical Postcard Sharing:** Renders a `1080×1350` PNG Botanical Postcard of your actual bloomed pond via `FileProvider` alongside the emoji-grid share summary.
-- **Zen Sanctuary Edition (Ad-Free Mode):** Built-in ad-free Play Store premium toggle in the Sanctuary Journal alongside lifetime stats and High-Contrast Accessibility emblems.
-
-## Core Puzzle Mechanics
-
-- **Orthogonal Flood Only:** Territory begins at `(0, 0)` plus orthogonally connected matching tiles (`6×6` up to `10×10`). Diagonals never connect.
-- **Colour-Blind First:** Every colour carries a permanent bespoke emblem (**Droplet, Sun, Leaf, Star, Moon**) on dry stones, flower hearts, and porcelain buttons.
-- **Fair Dewdrops:** Productive taps cost `1` dewdrop; zero-capture taps cost `0` dewdrops.
-- **Exact Solver & Seeded Blob Generator:** Monochromatic component-graph exact solver (`BFS` for `6×6–7×7`, `IDA*` with admissible eccentricity + colour heuristic and forced-colour dominance pruning for `8×8–10×10`) verifies every organic blob board (`start ≤ 20%`, best first move `15%–60%`, `par ∈ [4, 14]`) and powers live mid-game **Compass Hints**.
-- **Worldwide Daily Sanctuary:** Date-seeded `8×8` board with zero server required, consecutive-days-played streak, and PNG Postcard + emoji-grid sharing.
+- **Fairy-Tale Waterfall & Lotus Kingdom Home Screen:** Painted sunny castle-and-waterfall pond backdrop with interactive touch water ripples, 3D extruded `"Puddle Bloom"` cartoon logo topped with a blooming pink lotus & water splashes, carved wooden `"Flood the board, make it bloom!"` sign, and plump 3D glossy candy buttons (`Play`, `Daily Challenge`, `Levels`, `Achievements`).
+- **3D Glossy Jelly Cushion Tiles & Sunny Wildflower Meadow:**
+  - Warm Cream-Ivory puzzle tray resting on a painted wildflower lawn, with plump 3D glossy jelly tiles (**Red = Droplet, Yellow = Sun, Green = Leaf, Blue = Star, Purple = Moon**).
+  - Radiant golden-white connected border frames your bloomed territory while keeping every tile's original jelly colour, with bouncy squash-and-stretch wave cascades, splash droplets, and a cute cartoon white-gloved tutorial pointer hand.
+- **Carved Walnut Wooden Palette Tray & Cream Parchment HUD:**
+  - Cream-parchment `Drops` & `Stars` card with overlapping purple `Level` pill badge and glossy purple `Pause` button.
+  - Carved walnut wooden palette tray holding the 5 glossy jelly buttons + 3 purple action buttons (`Undo`, `Hint`, `Restart`) with red count badges and the slide-in `"Hint — Try the red colour!"` lightbulb card.
+- **Expressive Win & Out-of-Drops Popups:**
+  - **`Level Complete!`:** Rotating golden sunburst rays, pink flower garlands, arched purple ribbon banner, 3 huge plump 3D golden stars, and `Next Level` + `Share` (high-res PNG postcard + emoji grid).
+  - **`Out of Drops!`:** Moody rainy twilight meadow with falling rain streaks, our adorable animated **3D Glossy Sad Blue Raindrop Mascot**, and `+3 Drops (Watch Ad)`, `Retry`, and `Home` candy pills.
+- **7-Day Streak Gift Tracker, Achievements & Audio Bar:** Cream-parchment `Daily Challenge` & `7 Day Streak!` cards (with 3D flame, 7 green checkmarks, and gift box), Achievements trophy milestones, and `[Music] [SFX] [Info]` controls + Ad-Free Zen Pass toggle.
 
 ## Building in Android Studio
 

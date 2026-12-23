@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -18,25 +17,19 @@ import com.puddlebloom.game.engine.GameMode
 import com.puddlebloom.game.engine.GameSession
 import com.puddlebloom.game.engine.GameStatus
 import com.puddlebloom.game.engine.TileColor
-import com.puddlebloom.game.ui.theme.GardenBiome
 import com.puddlebloom.game.ui.theme.PuddlePalette
 import java.io.File
 import java.io.FileOutputStream
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
- * Renders a high-resolution (1080x1350) artisanal Botanical Garden Postcard PNG
- * depicting the player's actual bloomed pond, multi-petal blossoms, kintsugi gold frame,
- * editorial typography, par seal, and daily streak for social sharing.
+ * Renders a bright, shareable 1080x1350 Candy-Parchment Puddle Bloom Postcard PNG
+ * matching the exact sunny 3D Jelly & Cream-Parchment graphics!
  */
 object PostcardExporter {
 
     fun renderSharePostcardUri(
         context: Context,
         session: GameSession,
-        biome: GardenBiome,
         dailyStreak: Int
     ): Uri? {
         return try {
@@ -45,21 +38,21 @@ object PostcardExporter {
             val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
 
-            val serifFace = runCatching {
-                ResourcesCompat.getFont(context, R.font.dm_serif_display)
-            }.getOrNull() ?: Typeface.SERIF
-            val sansFace = runCatching {
-                ResourcesCompat.getFont(context, R.font.poppins_semibold)
+            val titleFace = runCatching {
+                ResourcesCompat.getFont(context, R.font.lilita_one)
+            }.getOrNull() ?: Typeface.DEFAULT_BOLD
+            val bodyFace = runCatching {
+                ResourcesCompat.getFont(context, R.font.poppins_bold)
             }.getOrNull() ?: Typeface.SANS_SERIF
 
-            // 1. Biome Watercolor Background Wash
+            // 1. Sunny Green Meadow Gradient Background
             val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(
                     0f, 0f, 0f, height.toFloat(),
                     intArrayOf(
-                        biome.bloomTop.toArgb(),
-                        biome.bloomMid.toArgb(),
-                        biome.skyTop.toArgb()
+                        0xFF6CD943.toInt(),
+                        0xFF47B825.toInt(),
+                        0xFF2D8A16.toInt()
                     ),
                     floatArrayOf(0f, 0.55f, 1f),
                     Shader.TileMode.CLAMP
@@ -67,136 +60,88 @@ object PostcardExporter {
             }
             canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 
-            // 2. Outer Kintsugi Gold Card Frame
-            val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = 3.5f
-                color = biome.kintsugiGold.copy(alpha = 0.55f).toArgb()
+            // 2. Purple Ribbon Header Pill
+            val ribbonPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = PuddlePalette.PurpleMid.toArgb()
             }
-            canvas.drawRoundRect(RectF(44f, 44f, width - 44f, height - 44f), 42f, 42f, framePaint)
-
-            // 3. Editorial Header
-            val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                typeface = sansFace
-                textSize = 26f
-                letterSpacing = 0.22f
-                textAlign = Paint.Align.CENTER
-                color = biome.kintsugiGold.toArgb()
-            }
-            val headerTag = if (session.mode == GameMode.DAILY) {
-                "DAILY SANCTUARY · ${session.level.dailyDateIso ?: ""}"
-            } else {
-                "GARDEN ${session.levelNumber} · ${biome.name.uppercase()}"
-            }
-            canvas.drawText(headerTag, width * 0.5f, 126f, subtitlePaint)
+            val ribbonRect = RectF(140f, 52f, width - 140f, 178f)
+            canvas.drawRoundRect(ribbonRect, 64f, 64f, ribbonPaint)
 
             val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                typeface = serifFace
-                textSize = 74f
+                typeface = titleFace
+                textSize = 72f
                 textAlign = Paint.Align.CENTER
-                color = PuddlePalette.PorcelainCream.toArgb()
+                color = PuddlePalette.StarGoldTop.toArgb()
             }
-            canvas.drawText("Puddle Bloom", width * 0.5f, 206f, titlePaint)
+            canvas.drawText("Puddle Bloom!", width * 0.5f, 140f, titlePaint)
 
-            // 4. Carved Hinoki Pond Tray & Actual Bloomed Pond Grid
+            // 3. Ivory Board Tray + 3D Jelly Tiles
             val boardLeft = 140f
-            val boardTop = 265f
+            val boardTop = 235f
             val boardSide = 800f
-            val trayRect = RectF(boardLeft - 24f, boardTop - 24f, boardLeft + boardSide + 24f, boardTop + boardSide + 24f)
+            val trayRect = RectF(boardLeft - 26f, boardTop - 26f, boardLeft + boardSide + 26f, boardTop + boardSide + 26f)
 
             val trayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = biome.basinRimOuter.toArgb()
+                color = PuddlePalette.BoardTrayOuter.toArgb()
             }
-            canvas.drawRoundRect(trayRect, 54f, 54f, trayPaint)
-            canvas.drawRoundRect(trayRect, 54f, 54f, framePaint)
-
-            val bedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = biome.basinBed.toArgb()
-            }
-            canvas.drawRoundRect(
-                RectF(boardLeft - 8f, boardTop - 8f, boardLeft + boardSide + 8f, boardTop + boardSide + 8f),
-                42f, 42f, bedPaint
-            )
+            canvas.drawRoundRect(trayRect, 52f, 52f, trayPaint)
 
             val grid = session.board.size
             val cell = boardSide / grid.toFloat()
             val pad = cell * 0.08f
             val tilePaint = Paint(Paint.ANTI_ALIAS_FLAG)
-            val waterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = biome.waterShallow.toArgb()
+            val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFFFFFFF.toInt()
             }
-            val corePaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
             for (r in 0 until grid) {
                 for (c in 0 until grid) {
                     val idx = r * grid + c
                     val swatch = PuddlePalette.swatchFor(TileColor.fromId(session.board.colorAt(idx)))
-                    val cx = boardLeft + (c + 0.5f) * cell
-                    val cy = boardTop + (r + 0.5f) * cell
-
+                    val sRect = RectF(
+                        boardLeft + c * cell + pad,
+                        boardTop + r * cell + pad,
+                        boardLeft + (c + 1) * cell - pad,
+                        boardTop + (r + 1) * cell - pad
+                    )
                     if (idx in session.bloomed) {
-                        // Connected water cell
-                        val rect = RectF(
-                            boardLeft + c * cell,
-                            boardTop + r * cell,
-                            boardLeft + (c + 1) * cell,
-                            boardTop + (r + 1) * cell
-                        )
-                        canvas.drawRoundRect(rect, cell * 0.18f, cell * 0.18f, waterPaint)
-
-                        // 6-petal flower rosette
-                        tilePaint.color = swatch.petalMain.toArgb()
-                        val pr = cell * 0.34f
-                        for (p in 0 until 6) {
-                            val a = p * (PI / 3.0)
-                            val px = cx + (cos(a) * pr * 0.52f).toFloat()
-                            val py = cy + (sin(a) * pr * 0.52f).toFloat()
-                            canvas.drawCircle(px, py, pr * 0.44f, tilePaint)
-                        }
-                        corePaint.color = PuddlePalette.KintsugiGoldBright.toArgb()
-                        canvas.drawCircle(cx, cy, cell * 0.13f, corePaint)
-                    } else {
-                        // Dry stone
-                        tilePaint.color = swatch.stoneFace.toArgb()
-                        val sRect = RectF(
-                            boardLeft + c * cell + pad,
-                            boardTop + r * cell + pad,
-                            boardLeft + (c + 1) * cell - pad,
-                            boardTop + (r + 1) * cell - pad
-                        )
-                        canvas.drawRoundRect(sRect, cell * 0.22f, cell * 0.22f, tilePaint)
+                        val gRect = RectF(sRect.left - 5f, sRect.top - 5f, sRect.right + 5f, sRect.bottom + 5f)
+                        canvas.drawRoundRect(gRect, cell * 0.25f, cell * 0.25f, glowPaint)
                     }
+                    tilePaint.color = swatch.jellyMid.toArgb()
+                    canvas.drawRoundRect(sRect, cell * 0.24f, cell * 0.24f, tilePaint)
                 }
             }
 
-            // 5. Footer Medallion Stats
-            val statsY = 1175f
-            val statMainPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                typeface = serifFace
-                textSize = 52f
-                textAlign = Paint.Align.CENTER
-                color = PuddlePalette.KintsugiGoldBright.toArgb()
+            // 4. Cream Parchment Footer Card
+            val footerRect = RectF(114f, 1088f, width - 114f, 1296f)
+            val creamPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = PuddlePalette.CreamCardMid.toArgb()
             }
-            val summaryLine = if (session.status == GameStatus.WON) {
-                val stars = "★".repeat(session.earnedStars) + "☆".repeat(3 - session.earnedStars)
-                "$stars   ·   ${session.dropsUsed} Drops (Par ${session.par})"
-            } else {
-                "${session.bloomPercent}% Bloomed   ·   Par ${session.par}"
-            }
-            canvas.drawText(summaryLine, width * 0.5f, statsY, statMainPaint)
+            canvas.drawRoundRect(footerRect, 46f, 46f, creamPaint)
 
-            val footerSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                typeface = sansFace
-                textSize = 26f
+            val mainStatPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = titleFace
+                textSize = 54f
                 textAlign = Paint.Align.CENTER
-                color = PuddlePalette.CeladonMist.toArgb()
+                color = PuddlePalette.PlumInk.toArgb()
             }
-            val footerSub = if (dailyStreak > 0) {
-                "100% Botanical Flood Puzzle  ·  Daily Streak: $dailyStreak ${if (dailyStreak == 1) "Day" else "Days"}"
+            val modeLabel = if (session.mode == GameMode.DAILY) {
+                "Daily ${session.level.dailyDateIso ?: ""}"
             } else {
-                "${biome.subtitle}  ·  100% Botanical Flood Puzzle"
+                "Level ${session.levelNumber}"
             }
-            canvas.drawText(footerSub, width * 0.5f, 1245f, footerSubPaint)
+            val starsStr = if (session.status == GameStatus.WON) " · " + "★".repeat(session.earnedStars) else ""
+            canvas.drawText("$modeLabel · ${session.bloomPercent}% Bloomed!$starsStr", width * 0.5f, 1172f, mainStatPaint)
+
+            val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = bodyFace
+                textSize = 32f
+                textAlign = Paint.Align.CENTER
+                color = PuddlePalette.BrownInk.toArgb()
+            }
+            val streakPart = if (dailyStreak > 0) "  ·  Streak: ${dailyStreak}d" else ""
+            canvas.drawText("Drops Used: ${session.dropsUsed}  (Par: ${session.par})$streakPart", width * 0.5f, 1242f, subPaint)
 
             val dir = File(context.cacheDir, "postcards").apply { mkdirs() }
             val outFile = File(dir, "puddle_bloom_postcard.png")

@@ -1,8 +1,12 @@
 package com.puddlebloom.game.engine
 
 /**
- * The five botanical tile colours, each paired with a distinct accessibility symbol
- * (droplet, sun, leaf, star, moon) so colour-blind players can play effortlessly.
+ * The five glossy jelly tile colours matching the official Puddle Bloom visual design:
+ * 0: Red    — Droplet
+ * 1: Yellow — Sun
+ * 2: Green  — Leaf
+ * 3: Blue   — Star
+ * 4: Purple — Moon
  */
 enum class TileColor(
     val id: Int,
@@ -10,14 +14,14 @@ enum class TileColor(
     val symbolName: String,
     val emoji: String
 ) {
-    AZURE_DROPLET(0, "Azure", "Droplet", "\uD83D\uDCA7"),      // 💧
-    MARIGOLD_SUN(1, "Marigold", "Sun", "\u2600\uFE0F"),        // ☀️
-    EMERALD_LEAF(2, "Emerald", "Leaf", "\uD83C\uDF43"),        // 🍃
-    SAKURA_STAR(3, "Sakura", "Star", "\u2B50"),                // ⭐
-    WISTERIA_MOON(4, "Wisteria", "Moon", "\uD83C\uDF19");      // 🌙
+    RED_DROPLET(0, "Red", "Droplet", "\uD83D\uDFE5"),       // 🟥
+    YELLOW_SUN(1, "Yellow", "Sun", "\uD83D\uDFE8"),         // 🟨
+    GREEN_LEAF(2, "Green", "Leaf", "\uD83D\uDFE9"),         // 🟩
+    BLUE_STAR(3, "Blue", "Star", "\uD83D\uDFE6"),           // 🟦
+    PURPLE_MOON(4, "Purple", "Moon", "\uD83D\uDFEA");       // 🟪
 
     companion object {
-        const val UNBLOOMED_EMOJI = "\u2B1B" // ⬛
+        const val UNBLOOMED_EMOJI = "\u2B1C" // ⬜
 
         fun fromId(id: Int): TileColor = entries[id]
 

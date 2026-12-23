@@ -1,9 +1,7 @@
 package com.puddlebloom.game.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
@@ -36,10 +34,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,43 +52,41 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.puddlebloom.game.engine.TileColor
-import com.puddlebloom.game.ui.theme.ArtisanalSansFont
-import com.puddlebloom.game.ui.theme.EditorialSerifFont
+import com.puddlebloom.game.ui.theme.CartoonTitleFont
+import com.puddlebloom.game.ui.theme.GameBodyFont
 import com.puddlebloom.game.ui.theme.PuddlePalette
-import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /**
- * Handcrafted Glazed Porcelain Palette Dock:
- * - Physical 3D glazed ceramic stones with realistic vertical press travel, spring rebound,
- *   orbiting golden firefly hint aura, and live touch-hold frontier preview!
- * - Optional gentle Level-1 first-move ripple whisper ("Tap glowing stone to bloom touching tiles").
- * - Artisanal lacquer Undo, Compass Hint, and Reset Basin seals (supporting ad-free Zen Pass).
+ * Exact Gameplay Bottom Controls from the reference graphics:
+ * 1. Cream "Hint — Try the red colour!" Card (slides in smoothly when Hint is tapped!)
+ * 2. Carved Walnut Wooden Plank Palette Tray holding the 4 or 5 Glossy 3D Jelly Colour Buttons
+ *    (with radiant golden-white halo around the hinted/recommended colour button!)
+ * 3. Three Glossy 3D Purple Action Buttons on the grass below:
+ *    - Undo (with red "1" badge when free undo is available)
+ *    - Hint (with glowing yellow Lightbulb & red "1" badge when free daily hint is available)
+ *    - Restart
  */
 @Composable
 fun PaletteDock(
     colorCount: Int,
     productiveColors: Set<Int>,
-    captureCountsByColor: Map<Int, Int>,
     hintedColorId: Int?,
     onboardingSuggestedColorId: Int?,
     noOpShakeColorId: Int?,
     noOpShakeTrigger: Long,
     helperMessage: String?,
     canUndo: Boolean,
-    isUndoFree: Boolean,
+    freeUndoRemaining: Int,
     isHintFree: Boolean,
     isPremiumAdFree: Boolean,
     highContrastSymbols: Boolean,
@@ -109,126 +103,237 @@ fun PaletteDock(
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(9.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Poetic whisper / live micro-feedback slot (fixed height so layout never shifts)
-        Box(
-            modifier = Modifier.height(22.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            val activeWhisper = helperMessage
-                ?: if (onboardingSuggestedColorId != null) {
-                    val c = TileColor.fromId(onboardingSuggestedColorId)
-                    "Tap ${c.displayName} (${c.symbolName}) to flood touching stones"
-                } else null
-
-            androidx.compose.animation.AnimatedVisibility(
-                visible = activeWhisper != null,
-                enter = fadeIn(tween(180)),
-                exit = fadeOut(tween(300))
+        // Optional Cream "Hint — Try the red colour!" Card (exact match to bottom strip!)
+        if (hintedColorId != null) {
+            val hintedTile = TileColor.fromId(hintedColorId)
+            HintSuggestionStripCard(
+                colorWord = hintedTile.displayName.lowercase()
+            )
+        } else if (helperMessage != null) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(PuddlePalette.CreamCardMid)
+                    .border(1.5.dp, PuddlePalette.CreamCardLip, RoundedCornerShape(50))
+                    .padding(horizontal = 14.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = activeWhisper.orEmpty(),
-                    fontFamily = EditorialSerifFont,
-                    fontStyle = FontStyle.Italic,
-                    color = PuddlePalette.KintsugiGoldBright,
-                    fontSize = 13.sp,
-                    letterSpacing = 0.2.sp
+                    text = helperMessage,
+                    fontFamily = GameBodyFont,
+                    fontWeight = FontWeight.Bold,
+                    color = PuddlePalette.BrownInk,
+                    fontSize = 12.sp
                 )
+            }
+        } else {
+            Spacer(modifier = Modifier.height(4.dp))
+        }
+
+        // Carved Walnut Wooden Plank Palette Tray
+        val woodShape = RoundedCornerShape(22.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(14.dp, woodShape, ambientColor = Color(0x661C3806), spotColor = Color(0x661C3806))
+                .clip(woodShape)
+                .background(PuddlePalette.WoodLip)
+                .padding(bottom = 5.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(woodShape)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                PuddlePalette.WoodTop,
+                                PuddlePalette.WoodMid,
+                                PuddlePalette.WoodBottom
+                            )
+                        )
+                    )
+                    .border(2.dp, PuddlePalette.WoodRimHighlight, woodShape)
+            ) {
+                // Subtle wood-grain horizontal lines inside the plank
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    val grainColor = Color(0x263B1D05)
+                    drawLine(
+                        color = grainColor,
+                        start = Offset(18f, size.height * 0.28f),
+                        end = Offset(size.width - 18f, size.height * 0.28f),
+                        strokeWidth = 2f,
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = grainColor,
+                        start = Offset(28f, size.height * 0.72f),
+                        end = Offset(size.width - 28f, size.height * 0.72f),
+                        strokeWidth = 2f,
+                        cap = StrokeCap.Round
+                    )
+                }
+
+                // 4 or 5 Glossy 3D Jelly Colour Buttons inside the Wooden Tray
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    palette.forEach { tileColor ->
+                        val isProductive = tileColor.id in productiveColors
+                        val isHighlighted = hintedColorId == tileColor.id || onboardingSuggestedColorId == tileColor.id
+                        val shouldShake = noOpShakeColorId == tileColor.id
+
+                        WoodenDockJellyButton(
+                            tileColor = tileColor,
+                            isProductive = isProductive,
+                            isHighlighted = isHighlighted,
+                            highContrastSymbol = highContrastSymbols,
+                            shakeTrigger = if (shouldShake) noOpShakeTrigger else 0L,
+                            enabled = enabled,
+                            onPressStateChanged = { pressed ->
+                                onPreviewColorChanged(if (pressed && isProductive) tileColor.id else null)
+                            },
+                            onClick = { onColorTap(tileColor.id) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .widthIn(max = 68.dp)
+                                .aspectRatio(1f)
+                        )
+                    }
+                }
             }
         }
 
-        // Row of 3D Glazed Porcelain River Stones
+        // Bottom 3 Glossy Purple Action Buttons: Undo, Hint, Restart (with Red "1" Badges!)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                .padding(horizontal = 10.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            palette.forEach { tileColor ->
-                val isProductive = tileColor.id in productiveColors
-                val isHinted = hintedColorId == tileColor.id || onboardingSuggestedColorId == tileColor.id
-                val shouldShake = noOpShakeColorId == tileColor.id
-                val captureGain = captureCountsByColor[tileColor.id] ?: 0
-
-                GlazedPorcelainStoneButton(
-                    tileColor = tileColor,
-                    isProductive = isProductive,
-                    captureGain = captureGain,
-                    isHinted = isHinted,
-                    isSolverHint = hintedColorId == tileColor.id,
-                    highContrastSymbol = highContrastSymbols,
-                    shakeTrigger = if (shouldShake) noOpShakeTrigger else 0L,
-                    enabled = enabled,
-                    onPressStateChanged = { pressed ->
-                        onPreviewColorChanged(if (pressed && isProductive) tileColor.id else null)
-                    },
-                    onClick = { onColorTap(tileColor.id) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .widthIn(max = 76.dp)
-                        .aspectRatio(0.92f)
-                )
+            val undoBadge = when {
+                !canUndo -> null
+                isPremiumAdFree -> null
+                freeUndoRemaining > 0 -> "$freeUndoRemaining"
+                else -> "AD"
             }
-        }
-
-        // Tactile Lacquer Tool Bar: Undo, Compass, Reset
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            val undoIsAd = !isUndoFree && !isPremiumAdFree
-            LacquerToolButton(
+            CandyPurpleIconButton(
                 icon = Icons.AutoMirrored.Rounded.Undo,
+                contentDescription = "Undo",
                 label = "Undo",
-                badgeText = when {
-                    isPremiumAdFree -> "ZEN"
-                    isUndoFree -> "1 FREE"
-                    else -> "BOOST"
-                },
-                badgeIsAd = undoIsAd,
+                badgeText = undoBadge,
+                size = 52.dp,
                 enabled = canUndo && enabled,
-                onClick = onUndo,
-                modifier = Modifier.weight(1f)
+                onClick = onUndo
             )
 
-            val hintIsAd = !isHintFree && !isPremiumAdFree
-            LacquerToolButton(
-                icon = Icons.Rounded.Explore,
-                label = "Compass",
-                badgeText = when {
-                    isPremiumAdFree -> "ZEN"
-                    isHintFree -> "DAILY"
-                    else -> "BOOST"
-                },
-                badgeIsAd = hintIsAd,
+            val hintBadge = when {
+                isPremiumAdFree -> null
+                isHintFree -> "1"
+                else -> "AD"
+            }
+            CandyPurpleIconButton(
+                icon = Icons.Rounded.Lightbulb,
+                contentDescription = "Hint",
+                label = "Hint",
+                iconTint = PuddlePalette.StarGoldMid,
+                badgeText = hintBadge,
+                size = 52.dp,
                 enabled = enabled,
-                highlightGold = hintedColorId != null,
-                onClick = onHint,
-                modifier = Modifier.weight(1f)
+                onClick = onHint
             )
 
-            LacquerToolButton(
+            CandyPurpleIconButton(
                 icon = Icons.Rounded.Refresh,
-                label = "Reset",
-                badgeText = "FREE",
-                badgeIsAd = false,
+                contentDescription = "Restart",
+                label = "Restart",
+                size = 52.dp,
                 enabled = true,
-                onClick = onRestart,
-                modifier = Modifier.weight(1f)
+                onClick = onRestart
             )
         }
     }
 }
 
+/**
+ * Exact Cream "Hint — Try the red colour!" card from the bottom-right strip of the reference!
+ */
 @Composable
-private fun GlazedPorcelainStoneButton(
+fun HintSuggestionStripCard(
+    colorWord: String,
+    modifier: Modifier = Modifier
+) {
+    CreamParchmentCard(
+        cornerRadius = 20.dp,
+        modifier = modifier.fillMaxWidth(0.88f)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // 3D Glowing Yellow Lightbulb Icon
+            Canvas(modifier = Modifier.size(34.dp)) {
+                val cx = size.width * 0.5f
+                val cy = size.height * 0.42f
+                val r = size.minDimension * 0.34f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0xFFFFF59D), Color(0xFFFFCA28)),
+                        center = Offset(cx - 2f, cy - 2f),
+                        radius = r * 1.2f
+                    ),
+                    radius = r,
+                    center = Offset(cx, cy)
+                )
+                drawCircle(
+                    color = Color(0xFFB26A00),
+                    radius = r,
+                    center = Offset(cx, cy),
+                    style = Stroke(width = 1.8.dp.toPx())
+                )
+                // Screw base
+                drawRoundRect(
+                    color = Color(0xFF9E9E9E),
+                    topLeft = Offset(cx - r * 0.48f, cy + r * 0.85f),
+                    size = Size(r * 0.96f, r * 0.58f),
+                    cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                )
+            }
+
+            Column {
+                Text(
+                    text = "Hint",
+                    fontFamily = CartoonTitleFont,
+                    color = PuddlePalette.PurpleBottom,
+                    fontSize = 17.sp,
+                    lineHeight = 18.sp
+                )
+                Text(
+                    text = "Try the $colorWord colour!",
+                    fontFamily = GameBodyFont,
+                    fontWeight = FontWeight.Bold,
+                    color = PuddlePalette.BrownInk,
+                    fontSize = 12.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WoodenDockJellyButton(
     tileColor: TileColor,
     isProductive: Boolean,
-    captureGain: Int,
-    isHinted: Boolean,
-    isSolverHint: Boolean,
+    isHighlighted: Boolean,
     highContrastSymbol: Boolean,
     shakeTrigger: Long,
     enabled: Boolean,
@@ -237,21 +342,20 @@ private fun GlazedPorcelainStoneButton(
     modifier: Modifier = Modifier
 ) {
     val swatch = PuddlePalette.swatchFor(tileColor)
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
 
     LaunchedEffect(pressed) {
         onPressStateChanged(pressed)
     }
 
-    // Physical spring press travel (depresses downward like a real ceramic mahjong/Azul stone)
-    val pressProgress by animateFloatAsState(
-        targetValue = if (pressed) 1f else 0f,
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.88f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessHigh
         ),
-        label = "stoneDepression"
+        label = "dockJellySquash"
     )
 
     val shakeOffset = remember { Animatable(0f) }
@@ -264,41 +368,27 @@ private fun GlazedPorcelainStoneButton(
         }
     }
 
-    val infinite = rememberInfiniteTransition(label = "fireflyOrbit")
-    val orbitAngle by infinite.animateFloat(
+    val infinite = rememberInfiniteTransition(label = "dockGlow")
+    val glowPulse by infinite.animateFloat(
         initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(2200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "orbitAngle"
-    )
-    val breathe by infinite.animateFloat(
-        initialValue = 0.98f,
-        targetValue = if (isHinted) 1.05f else 0.98f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(720, easing = FastOutSlowInEasing),
+            animation = tween(680, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "hintBreathe"
+        label = "glowPulse"
     )
 
     Box(
         modifier = modifier
-            .offset {
-                IntOffset(
-                    x = shakeOffset.value.roundToInt(),
-                    y = (pressProgress * 6f).roundToInt()
-                )
-            }
-            .scale((1f - pressProgress * 0.04f) * if (isHinted) breathe else 1f)
-            .alpha(if (isProductive || isHinted) 1f else 0.56f)
+            .offset { IntOffset(shakeOffset.value.roundToInt(), 0) }
+            .scale(pressScale * if (isHighlighted) (1.03f + 0.04f * glowPulse) else 1f)
+            .alpha(if (isProductive || isHighlighted) 1f else 0.72f)
             .semantics {
                 contentDescription = "${tileColor.displayName} ${tileColor.symbolName}"
             }
             .clickable(
-                interactionSource = interactionSource,
+                interactionSource = interaction,
                 indication = null,
                 enabled = enabled,
                 onClick = onClick
@@ -306,218 +396,29 @@ private fun GlazedPorcelainStoneButton(
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            // 3D base lip height shrinks as you physically press the stone down!
-            val maxLip = h * 0.11f
-            val activeLip = maxLip * (1f - pressProgress * 0.72f)
-            val faceH = h - maxLip
-            val corner = size.minDimension * 0.32f
-            val cr = CornerRadius(corner, corner)
+            // Radiant golden-white outer aura ring when active/hinted (matching reference Red tile!)
+            if (isHighlighted) {
+                val expand = size.minDimension * 0.11f
+                val cr = CornerRadius(size.minDimension * 0.30f, size.minDimension * 0.30f)
+                drawRoundRect(
+                    color = Color(0xFFFFE57F).copy(alpha = 0.65f + 0.30f * glowPulse),
+                    topLeft = Offset(-expand, -expand),
+                    size = Size(size.width + expand * 2f, size.height + expand * 2f),
+                    cornerRadius = cr
+                )
+            }
 
-            // 1. Soft table contact shadow
-            drawRoundRect(
-                color = Color(0x70020908),
-                topLeft = Offset(2f, activeLip + 3f),
-                size = Size(w - 4f, faceH),
-                cornerRadius = cr
-            )
-
-            // 2. Sculpted 3D lower porcelain pedestal lip
-            drawRoundRect(
-                brush = Brush.horizontalGradient(
-                    colors = listOf(swatch.petalDeep, swatch.stoneLipShadow, swatch.petalDeep)
-                ),
-                topLeft = Offset(0f, activeLip),
-                size = Size(w, faceH),
-                cornerRadius = cr
-            )
-
-            // 3. Glossy glazed porcelain top dome
-            drawRoundRect(
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        swatch.petalHighlight,
-                        swatch.petalMain,
-                        swatch.petalDeep
-                    ),
-                    start = Offset(0f, 0f),
-                    end = Offset(w, faceH)
-                ),
-                topLeft = Offset(0f, 0f),
-                size = Size(w, faceH),
-                cornerRadius = cr
-            )
-
-            // 4. Curved glass glaze specular reflection arc
-            drawRoundRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.52f),
-                        Color.Transparent
-                    ),
-                    startY = faceH * 0.05f,
-                    endY = faceH * 0.46f
-                ),
-                topLeft = Offset(w * 0.10f, faceH * 0.06f),
-                size = Size(w * 0.80f, faceH * 0.38f),
-                cornerRadius = CornerRadius(corner * 0.75f, corner * 0.75f)
-            )
-
-            // 5. Fine porcelain rim & golden hint halo
-            drawRoundRect(
-                color = if (isHinted) PuddlePalette.KintsugiGoldBright else Color.White.copy(alpha = 0.38f),
-                topLeft = Offset(0f, 0f),
-                size = Size(w, faceH),
-                cornerRadius = cr,
-                style = Stroke(width = if (isHinted) 2.6f else 1.3f)
-            )
-
-            // 6. Subtle watermark blossom silhouette + crisp colour-blind emblem
-            val faceCenter = Offset(w * 0.5f, faceH * 0.53f)
-            drawCircle(
-                color = swatch.petalDeep.copy(alpha = 0.28f),
-                radius = size.minDimension * 0.29f,
-                center = faceCenter
-            )
-            drawTileSymbol(
+            drawGlossyJellyTile(
                 tileColor = tileColor,
-                center = faceCenter,
-                radius = size.minDimension * if (highContrastSymbol) 0.25f else 0.23f,
-                color = if (highContrastSymbol) Color.White else swatch.symbolOnBloom,
-                alpha = 0.98f
+                swatch = swatch,
+                left = 0f,
+                top = 0f,
+                side = size.minDimension,
+                isBloomed = isHighlighted,
+                isHinted = isHighlighted,
+                highContrastSymbol = highContrastSymbol,
+                pulse = glowPulse
             )
-
-            // 7. Orbiting golden firefly spark when Hinted or Guided
-            if (isHinted) {
-                val fx = w * 0.5f + cos(orbitAngle) * (w * 0.44f)
-                val fy = faceH * 0.5f + sin(orbitAngle) * (faceH * 0.44f)
-                drawCircle(
-                    color = PuddlePalette.KintsugiGoldBright.copy(alpha = 0.45f),
-                    radius = 7f,
-                    center = Offset(fx, fy)
-                )
-                drawCircle(
-                    color = Color.White,
-                    radius = 3f,
-                    center = Offset(fx, fy)
-                )
-            }
-        }
-
-        // Floating "+N" tile-gain preview pill while pressing or when Compass Hint is active
-        if ((pressed && captureGain > 0) || (isSolverHint && captureGain > 0)) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .offset(y = (-6).dp)
-                    .shadow(4.dp, RoundedCornerShape(50))
-                    .clip(RoundedCornerShape(50))
-                    .background(
-                        if (isSolverHint) PuddlePalette.KintsugiGold else PuddlePalette.LacquerDeep
-                    )
-                    .border(
-                        1.dp,
-                        PuddlePalette.KintsugiGoldBright,
-                        RoundedCornerShape(50)
-                    )
-                    .padding(horizontal = 7.dp, vertical = 1.dp)
-            ) {
-                Text(
-                    text = "+$captureGain",
-                    fontFamily = ArtisanalSansFont,
-                    color = if (isSolverHint) PuddlePalette.LacquerDeep else PuddlePalette.KintsugiGoldBright,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun LacquerToolButton(
-    icon: ImageVector,
-    label: String,
-    badgeText: String,
-    badgeIsAd: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    highlightGold: Boolean = false
-) {
-    val shape = RoundedCornerShape(18.dp)
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.95f else 1f,
-        animationSpec = spring(stiffness = Spring.StiffnessHigh),
-        label = "toolPress"
-    )
-
-    val borderColor = when {
-        highlightGold -> PuddlePalette.KintsugiGold
-        enabled -> PuddlePalette.KintsugiGold.copy(alpha = 0.30f)
-        else -> Color(0x1FFFFFFF)
-    }
-
-    Row(
-        modifier = modifier
-            .height(48.dp)
-            .scale(scale)
-            .alpha(if (enabled) 1f else 0.42f)
-            .shadow(if (enabled) 8.dp else 0.dp, shape)
-            .clip(shape)
-            .background(PuddlePalette.LacquerSurface)
-            .border(1.1.dp, borderColor, shape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = enabled,
-                onClick = onClick
-            )
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (highlightGold) PuddlePalette.KintsugiGoldBright else PuddlePalette.PorcelainCream,
-            modifier = Modifier.size(18.dp)
-        )
-        Spacer(modifier = Modifier.size(7.dp))
-        Column(horizontalAlignment = Alignment.Start) {
-            Text(
-                text = label,
-                fontFamily = ArtisanalSansFont,
-                color = PuddlePalette.PorcelainCream,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                lineHeight = 14.sp
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                if (badgeIsAd) {
-                    Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
-                        contentDescription = null,
-                        tint = PuddlePalette.KintsugiGold,
-                        modifier = Modifier.size(10.dp)
-                    )
-                }
-                Text(
-                    text = badgeText,
-                    fontFamily = ArtisanalSansFont,
-                    color = if (badgeIsAd) PuddlePalette.KintsugiGold else PuddlePalette.JadeAccent,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp,
-                    lineHeight = 10.sp
-                )
-            }
         }
     }
 }

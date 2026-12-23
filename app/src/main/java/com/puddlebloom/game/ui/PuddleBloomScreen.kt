@@ -36,10 +36,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.puddlebloom.game.engine.GameMode
 import com.puddlebloom.game.engine.GameStatus
-import com.puddlebloom.game.ui.components.GardenJournalDialog
+import com.puddlebloom.game.ui.components.AchievementsDialog
+import com.puddlebloom.game.ui.components.DailyStreakDialog
 import com.puddlebloom.game.ui.components.HowToPlayDialog
 import com.puddlebloom.game.ui.components.LoseOverlay
+import com.puddlebloom.game.ui.components.PaintedScene
 import com.puddlebloom.game.ui.components.PaletteDock
+import com.puddlebloom.game.ui.components.PauseAndSettingsDialog
 import com.puddlebloom.game.ui.components.PuddleBoardCanvas
 import com.puddlebloom.game.ui.components.RainGardenBackground
 import com.puddlebloom.game.ui.components.RewardedAdDialog
@@ -47,7 +50,6 @@ import com.puddlebloom.game.ui.components.SagaMapScreen
 import com.puddlebloom.game.ui.components.SanctuaryHomeScreen
 import com.puddlebloom.game.ui.components.TopHud
 import com.puddlebloom.game.ui.components.WinOverlay
-import com.puddlebloom.game.ui.theme.PuddlePalette
 
 @Composable
 fun PuddleBloomScreen(viewModel: GameViewModel) {
@@ -56,7 +58,6 @@ fun PuddleBloomScreen(viewModel: GameViewModel) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    // Pause ambient rain loop cleanly whenever app enters background
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -72,12 +73,10 @@ fun PuddleBloomScreen(viewModel: GameViewModel) {
         }
     }
 
-    // Back navigation returns naturally from Gameplay or Saga Map to the Sanctuary Home courtyard
     BackHandler(enabled = state.currentScreen != AppScreen.SANCTUARY_HOME) {
         viewModel.navigateToHome()
     }
 
-    // Tactile haptics
     LaunchedEffect(viewModel) {
         viewModel.haptics.collect { cue ->
             when (cue) {
@@ -88,7 +87,6 @@ fun PuddleBloomScreen(viewModel: GameViewModel) {
         }
     }
 
-    // Native Android Share Sheet with High-Res Botanical Postcard PNG + Emoji Grid caption
     LaunchedEffect(viewModel) {
         viewModel.shareEvents.collect { payload ->
             val sendIntent = if (payload.imageUri != null) {
@@ -104,20 +102,19 @@ fun PuddleBloomScreen(viewModel: GameViewModel) {
                     putExtra(Intent.EXTRA_TEXT, payload.text)
                 }
             }
-            val chooser = Intent.createChooser(sendIntent, "Share Botanical Postcard")
+            val chooser = Intent.createChooser(sendIntent, "Share Puddle Bloom Result")
             context.startActivity(chooser)
         }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Choreographed cross-fade & subtle scale transitions between Sanctuary, Saga Map, and Gameplay
         AnimatedContent(
             targetState = state.currentScreen,
             transitionSpec = {
-                (fadeIn(tween(380)) + scaleIn(initialScale = 0.97f, animationSpec = tween(380)))
-                    .togetherWith(fadeOut(tween(260)))
+                (fadeIn(tween(300)) + scaleIn(initialScale = 0.96f, animationSpec = tween(300)))
+                    .togetherWith(fadeOut(tween(220)))
             },
-            label = "screenChoreography"
+            label = "screenTransition"
         ) { screen ->
             when (screen) {
                 AppScreen.SANCTUARY_HOME -> {
@@ -126,9 +123,10 @@ fun PuddleBloomScreen(viewModel: GameViewModel) {
                         todayIso = state.todayIso,
                         onPlayContinue = viewModel::continueCampaignFromHome,
                         onPlayDaily = viewModel::loadDailyChallenge,
-                        onOpenSagaMap = viewModel::navigateToSagaMap,
-                        onOpenJournal = viewModel::openJournal,
-                        onOpenHowToPlay = viewModel::openHowToPlay,
+                        onOpenLevels = viewModel::navigateToLevels,
+                        onOpenAchievements = viewModel::openAchievements,
+                        onOpenSettings = viewModel::openSettings,
+                        onOpenStreakCalendar = viewModel::openStreakCalendar,
                         onPondTouchPluck = viewModel::onSanctuaryPondPluck
                     )
                 }
@@ -146,48 +144,32 @@ fun PuddleBloomScreen(viewModel: GameViewModel) {
 
                 AppScreen.GAMEPLAY -> {
                     val session = state.session
-                    val biome = remember(session?.levelNumber, session?.mode) {
-                        if (session != null) {
-                            PuddlePalette.biomeForLevel(session.levelNumber, session.mode)
-                        } else {
-                            PuddlePalette.biomes[0]
-                        }
-                    }
 
                     Box(modifier = Modifier.fillMaxSize()) {
                         RainGardenBackground(
-                            bloomFraction = session?.bloomFraction ?: 0f,
-                            accentColor = state.accentColor,
-                            biome = biome
+                            scene = PaintedScene.GAMEPLAY_MEADOW,
+                            bloomFraction = session?.bloomFraction ?: 0.5f
                         )
 
                         if (session != null && !state.isLoading) {
-                            val captureCountsByColor = remember(session.bloomed, session.board) {
-                                (0 until session.board.colorCount).associateWith { c ->
-                                    session.board.applyMove(session.bloomed, c).capturedCount
-                                }
-                            }
-                            val productiveColors = remember(captureCountsByColor) {
-                                captureCountsByColor.filterValues { it > 0 }.keys
+                            val productiveColors = remember(session.bloomed, session.board) {
+                                session.board.productiveColors(session.bloomed)
                             }
 
-                            // Non-intrusive guided ripple on Level 1 Move 0 for brand-new players
-                            val onboardingSuggestedColor = remember(
+                            val isFirstMoveTutorial = remember(
                                 state.progress.hasSeenOnboarding,
                                 session.mode,
                                 session.levelNumber,
                                 session.dropsUsed
                             ) {
-                                if (
-                                    !state.progress.hasSeenOnboarding &&
+                                !state.progress.hasSeenOnboarding &&
                                     session.mode == GameMode.LEVEL &&
                                     session.levelNumber == 1 &&
                                     session.dropsUsed == 0
-                                ) {
-                                    session.level.optimalMoves.firstOrNull()
-                                } else {
-                                    null
-                                }
+                            }
+
+                            val onboardingColor = remember(isFirstMoveTutorial, session.level) {
+                                if (isFirstMoveTutorial) session.level.optimalMoves.firstOrNull() else null
                             }
 
                             Column(
@@ -195,50 +177,45 @@ fun PuddleBloomScreen(viewModel: GameViewModel) {
                                     .fillMaxSize()
                                     .statusBarsPadding()
                                     .navigationBarsPadding()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.SpaceBetween
                             ) {
                                 TopHud(
                                     session = session,
-                                    biome = biome,
-                                    dailyStreak = state.progress.dailyStreak,
-                                    onNavigateHome = viewModel::navigateToHome,
-                                    onOpenSagaMap = viewModel::navigateToSagaMap,
-                                    onToggleDailyMode = viewModel::toggleDailyMode,
-                                    onOpenSettings = viewModel::openJournal,
-                                    modifier = Modifier.widthIn(max = 520.dp)
+                                    onOpenLevels = viewModel::navigateToLevels,
+                                    onOpenPauseMenu = viewModel::openSettings,
+                                    modifier = Modifier.widthIn(max = 500.dp)
                                 )
 
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxWidth()
-                                        .padding(vertical = 8.dp),
+                                        .padding(vertical = 6.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     PuddleBoardCanvas(
                                         session = session,
-                                        biome = biome,
-                                        hintedColorId = state.hintedColorId ?: onboardingSuggestedColor,
+                                        hintedColorId = state.hintedColorId ?: onboardingColor,
                                         previewColorId = state.previewColorId,
+                                        showTutorialHandOnBoard = isFirstMoveTutorial || state.hintedColorId != null,
                                         highContrastSymbols = state.progress.highContrastSymbols,
                                         comboBannerText = state.comboBannerText,
-                                        modifier = Modifier.widthIn(max = 460.dp)
+                                        modifier = Modifier.widthIn(max = 450.dp)
                                     )
                                 }
 
                                 PaletteDock(
                                     colorCount = session.board.colorCount,
                                     productiveColors = productiveColors,
-                                    captureCountsByColor = captureCountsByColor,
                                     hintedColorId = state.hintedColorId,
-                                    onboardingSuggestedColorId = onboardingSuggestedColor,
+                                    onboardingSuggestedColorId = onboardingColor,
                                     noOpShakeColorId = state.noOpShakeColorId,
                                     noOpShakeTrigger = state.noOpShakeTrigger,
                                     helperMessage = state.helperMessage,
                                     canUndo = session.canUndo,
-                                    isUndoFree = session.isUndoFree,
+                                    freeUndoRemaining = session.freeUndoRemaining,
                                     isHintFree = state.progress.isFreeHintAvailable(state.todayIso),
                                     isPremiumAdFree = state.progress.zenPassUnlocked,
                                     highContrastSymbols = state.progress.highContrastSymbols,
@@ -248,7 +225,7 @@ fun PuddleBloomScreen(viewModel: GameViewModel) {
                                     onUndo = viewModel::onUndoClicked,
                                     onHint = viewModel::onHintClicked,
                                     onRestart = viewModel::onRestartClicked,
-                                    modifier = Modifier.widthIn(max = 520.dp)
+                                    modifier = Modifier.widthIn(max = 500.dp)
                                 )
 
                                 Spacer(modifier = Modifier.height(2.dp))
@@ -257,10 +234,7 @@ fun PuddleBloomScreen(viewModel: GameViewModel) {
                             if (session.status == GameStatus.WON) {
                                 WinOverlay(
                                     session = session,
-                                    biome = biome,
-                                    dailyStreak = state.progress.dailyStreak,
                                     onNextLevel = viewModel::onNextAfterWin,
-                                    onReplay = viewModel::onRestartClicked,
                                     onSharePostcard = viewModel::onShareResult
                                 )
                             }
@@ -268,11 +242,10 @@ fun PuddleBloomScreen(viewModel: GameViewModel) {
                             if (session.status == GameStatus.LOST) {
                                 LoseOverlay(
                                     session = session,
-                                    biome = biome,
                                     isPremiumAdFree = state.progress.zenPassUnlocked,
                                     onRescueDrops = viewModel::onRescueDropsClicked,
                                     onRetryFree = viewModel::onRestartClicked,
-                                    onShare = viewModel::onShareResult
+                                    onNavigateHome = viewModel::navigateToHome
                                 )
                             }
                         }
@@ -281,17 +254,35 @@ fun PuddleBloomScreen(viewModel: GameViewModel) {
             }
         }
 
-        // Global Modals: Sanctuary Journal, How to Play, and Raincloud Blessing
-        if (state.showJournal) {
-            GardenJournalDialog(
+        // Modals
+        if (state.showSettings) {
+            PauseAndSettingsDialog(
                 progress = state.progress,
-                onToggleSound = viewModel::toggleSound,
-                onToggleAmbientRain = viewModel::toggleAmbientRain,
+                showNavigationButtons = state.currentScreen == AppScreen.GAMEPLAY,
+                onToggleAmbientMusic = viewModel::toggleAmbientRain,
+                onToggleSoundFx = viewModel::toggleSound,
+                onOpenHowToPlay = viewModel::openHowToPlay,
                 onToggleHaptics = viewModel::toggleHaptics,
                 onToggleHighContrast = viewModel::toggleHighContrast,
                 onToggleZenPass = viewModel::toggleZenPass,
-                onOpenHowToPlay = viewModel::openHowToPlay,
-                onDismiss = viewModel::closeJournal
+                onNavigateHome = viewModel::navigateToHome,
+                onDismiss = viewModel::closeSettings
+            )
+        }
+
+        if (state.showAchievements) {
+            AchievementsDialog(
+                progress = state.progress,
+                onDismiss = viewModel::closeAchievements
+            )
+        }
+
+        if (state.showStreakCalendar) {
+            DailyStreakDialog(
+                progress = state.progress,
+                todayIso = state.todayIso,
+                onPlayDaily = viewModel::loadDailyChallenge,
+                onDismiss = viewModel::closeStreakCalendar
             )
         }
 
